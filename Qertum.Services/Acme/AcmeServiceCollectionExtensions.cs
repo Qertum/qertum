@@ -59,6 +59,10 @@ public static class AcmeServiceCollectionExtensions
             // otherwise bypass the address policy entirely, since redirects are followed by the
             // handler without re-entering any of our checks.
             AllowAutoRedirect = false,
+            // Equally load-bearing: with a system or HTTP_PROXY proxy the handler connects to the
+            // proxy, so ConnectCallback would check the proxy's address while the proxy resolves and
+            // fetches the challenge hostname itself, reaching internal addresses nobody checked.
+            UseProxy = false,
             ConnectTimeout = TimeSpan.FromSeconds(5)
         };
 

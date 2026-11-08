@@ -125,6 +125,21 @@ public sealed class AcmeChallengeVerifierTests : IAsyncDisposable
     }
 
     [Fact]
+    public void TheChallengeClient_NeverUsesAProxy()
+    {
+        // AI Scan 387: through a proxy the address policy checked the proxy's address, and the proxy
+        // resolved and fetched the challenge hostname, internal addresses included.
+        HttpMessageHandler? handler = _provider.GetRequiredService<IHttpMessageHandlerFactory>()
+            .CreateHandler("acme-challenge");
+        while (handler is DelegatingHandler delegating) handler = delegating.InnerHandler;
+
+        var sockets = Assert.IsType<SocketsHttpHandler>(handler);
+        Assert.False(sockets.UseProxy);
+        Assert.False(sockets.AllowAutoRedirect);
+        Assert.NotNull(sockets.ConnectCallback);
+    }
+
+    [Fact]
     public async Task AnAllowlistDenial_IsCategorizedAsAllowlistDenied()
     {
         await SetAllowedNetworksAsync("""["203.0.113.0/24"]""");
