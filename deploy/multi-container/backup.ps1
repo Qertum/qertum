@@ -2,8 +2,8 @@
 .SYNOPSIS
 Back up the /data volume of the multi-container deployment.
 .DESCRIPTION
-Stops every Qertum container except qertum-apiservice (which supplies the volume), runs the
-single-container backup.ps1 against it, and restarts the others in a finally block.
+Stops every Qertum container, runs the single-container backup.ps1 against qertum-data-init (the
+only container that mounts the whole volume), and restarts the stopped containers in a finally block.
 Valkey keeps running. Requires PowerShell 7 (pwsh).
 #>
 #Requires -Version 7.0
@@ -12,8 +12,8 @@ param (
 )
 
 $ErrorActionPreference = "Stop"
-$VolumeContainer = "qertum-apiservice"
-$Others = @("qertum-identityservice", "qertum-webfrontend", "qertum-acmeservice", "qertum-estservice", "qertum-queueconsumer")
+$VolumeContainer = "qertum-data-init"
+$Others = @("qertum-apiservice", "qertum-identityservice", "qertum-webfrontend", "qertum-acmeservice", "qertum-estservice", "qertum-queueconsumer")
 $Stopped = @()
 
 try {

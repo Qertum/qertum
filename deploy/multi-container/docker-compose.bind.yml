@@ -11,3 +11,27 @@ services:
   webfrontend:
     volumes: !override
       - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}/web:/home/app/.aspnet/DataProtection-Keys
+  apiservice:
+    volumes: !override
+      - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}:/data
+      - {type: tmpfs, target: /data/identity, tmpfs: {mode: 0o755}}
+      - {type: tmpfs, target: /data/web, tmpfs: {mode: 0o755}}
+      - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}/identity/audit-logs:/data/identity/audit-logs:ro
+  acmeservice:
+    volumes: !override
+      - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}:/data
+      - {type: tmpfs, target: /data/identity, tmpfs: {mode: 0o755}}
+      - {type: tmpfs, target: /data/web, tmpfs: {mode: 0o755}}
+  estservice:
+    volumes: !override
+      - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}:/data
+      - {type: tmpfs, target: /data/identity, tmpfs: {mode: 0o755}}
+      - {type: tmpfs, target: /data/web, tmpfs: {mode: 0o755}}
+      - ${QERTUM_EST_TLS_CERT:?set QERTUM_EST_TLS_CERT to a PEM certificate chain}:/run/est/tls.crt:ro
+      - ${QERTUM_EST_TLS_KEY:?set QERTUM_EST_TLS_KEY to its PEM private key}:/run/est/tls.key:ro
+  queueconsumer:
+    volumes: !override
+      - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}:/data
+      - {type: tmpfs, target: /data/identity, tmpfs: {mode: 0o755}}
+      - {type: tmpfs, target: /data/web, tmpfs: {mode: 0o755}}
+      - ${QERTUM_DATA:?set QERTUM_DATA to the existing absolute data directory}/identity/audit-logs:/data/identity/audit-logs:ro

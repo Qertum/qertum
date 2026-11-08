@@ -295,6 +295,7 @@ public sealed class MultiContainerContractTests
         Assert.Contains("target: /home/app/.aspnet/DataProtection-Keys", web);
         foreach (var service in new[] { "apiservice", "acmeservice", "estservice", "queueconsumer" })
             Assert.Contains("${QERTUM_DATA:-qertum-data}:/data", ServiceBlock(compose, service));
+        Assert.Contains("container_name: qertum-data-init", ServiceBlock(compose, "data-init"));
         Assert.Contains("condition: service_completed_successfully", identity);
         Assert.Contains("condition: service_completed_successfully", web);
         Assert.DoesNotContain("ports:", ServiceBlock(compose, "queueconsumer"));
@@ -371,8 +372,32 @@ public sealed class MultiContainerContractTests
             foreach (var service in new[] { "identityservice", "webfrontend", "apiservice" })
                 foreach (var port in services.GetProperty(service).GetProperty("ports").EnumerateArray())
                     Assert.Equal("127.0.0.1", port.GetProperty("host_ip").GetString());
-            var apiData = Assert.Single(services.GetProperty("apiservice").GetProperty("volumes").EnumerateArray());
-            Assert.Equal("/data", apiData.GetProperty("target").GetString());
+            // Only data-init (backup and restore borrow its mounts) holds the whole volume unmasked.
+            var initMounts = services.GetProperty("data-init").GetProperty("volumes").EnumerateArray().ToList();
+            Assert.Contains(initMounts, m => m.GetProperty("target").GetString() == "/data");
+            Assert.DoesNotContain(initMounts, m => m.GetProperty("type").GetString() == "tmpfs");
+            // The CA hosts never see identity's users, keys and secret storage or web's key ring: both are hidden by
+            // an empty tmpfs; API and the queue consumer get identity/audit-logs back read-only for audit checkpoints.
+            foreach (var service in new[] { "apiservice", "acmeservice", "estservice", "queueconsumer" })
+            {
+                var mounts = services.GetProperty(service).GetProperty("volumes").EnumerateArray().ToList();
+                Assert.Contains(mounts, m => m.GetProperty("target").GetString() == "/data");
+                foreach (var hidden in new[] { "/data/identity", "/data/web" })
+                    Assert.Equal("tmpfs", Assert.Single(mounts, m => m.GetProperty("target").GetString() == hidden).GetProperty("type").GetString());
+                var auditLogs = mounts.Where(m => m.GetProperty("target").GetString() == "/data/identity/audit-logs").ToList();
+                var checkpoints = service is "apiservice" or "queueconsumer";
+                Assert.Equal(checkpoints ? 1 : 0, auditLogs.Count);
+                if (checkpoints)
+                {
+                    Assert.True(auditLogs[0].GetProperty("read_only").GetBoolean());
+                    if (bind)
+                        Assert.Equal("/existing-qertum-data/identity/audit-logs", auditLogs[0].GetProperty("source").GetString());
+                    else
+                        Assert.Equal("identity/audit-logs", auditLogs[0].GetProperty("volume").GetProperty("subpath").GetString());
+                }
+                Assert.DoesNotContain(mounts, m => m.GetProperty("target").GetString() is { } t
+                    && t.StartsWith("/data/identity", StringComparison.Ordinal) && t != "/data/identity" && t != "/data/identity/audit-logs");
+            }
         }
     }
 
@@ -467,8 +492,9 @@ public sealed class MultiContainerContractTests
         var text = Read(name);
 
         Assert.Contains(delegateTo, text);
-        Assert.Contains("qertum-apiservice", text);
-        foreach (var other in new[] { "identityservice", "webfrontend", "acmeservice", "estservice", "queueconsumer" })
+        // The volume comes from data-init, the only container that mounts all of /data; every service is stopped.
+        Assert.Contains("VOLUME_CONTAINER=\"qertum-data-init\"", text);
+        foreach (var other in new[] { "apiservice", "identityservice", "webfrontend", "acmeservice", "estservice", "queueconsumer" })
             Assert.Contains($"qertum-{other}", text);
         Assert.DoesNotContain("qertum-cache", text.Replace("# qertum-cache keeps running", string.Empty, StringComparison.Ordinal));
         Assert.Contains("trap restart_others EXIT", text);
@@ -482,7 +508,7 @@ public sealed class MultiContainerContractTests
         var text = Read("restore-test.sh");
 
         Assert.Contains("single-container/restore-test.sh", text);
-        Assert.Contains("qertum-apiservice", text);
+        Assert.Contains("qertum-data-init", text);
         Assert.DoesNotContain("docker stop", text);
     }
 
@@ -496,7 +522,8 @@ public sealed class MultiContainerContractTests
         Assert.Contains($"single-container\\{inner}", text);
         Assert.Contains("finally", text);
         Assert.Contains("docker start", text);
-        Assert.Contains("qertum-apiservice", text);
+        Assert.Contains("$VolumeContainer = \"qertum-data-init\"", text);
+        Assert.Contains("\"qertum-apiservice\"", text);
     }
 
     [Theory]

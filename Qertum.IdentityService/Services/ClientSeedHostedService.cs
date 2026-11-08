@@ -9,7 +9,8 @@ public sealed class ClientSeedHostedService(
     JsonClientStore clientStore,
     IConfiguration configuration,
     IdentityServiceOptions options,
-    ILogger<ClientSeedHostedService> logger) : IHostedService
+    ILogger<ClientSeedHostedService> logger,
+    IHostEnvironment? environment = null) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -52,11 +53,16 @@ public sealed class ClientSeedHostedService(
                 ConsentType = client.ConsentType
             };
 
+            // clients.json written before 1.0.0-rc8 carries the web UI's localhost development addresses on every
+            // installation. Outside Development they are never registered, whatever the file says.
+            var dropDevelopmentUris = client.ClientId == "qertum-web" && environment?.IsDevelopment() != true;
             foreach (var uri in client.RedirectUris)
-                descriptor.RedirectUris.Add(new Uri(uri));
+                if (!(dropDevelopmentUris && JsonClientStore.DevelopmentRedirectUris.Contains(uri)))
+                    descriptor.RedirectUris.Add(new Uri(uri));
 
             foreach (var uri in client.PostLogoutRedirectUris)
-                descriptor.PostLogoutRedirectUris.Add(new Uri(uri));
+                if (!(dropDevelopmentUris && JsonClientStore.DevelopmentPostLogoutRedirectUris.Contains(uri)))
+                    descriptor.PostLogoutRedirectUris.Add(new Uri(uri));
 
             foreach (var permission in client.Permissions)
                 descriptor.Permissions.Add(permission);

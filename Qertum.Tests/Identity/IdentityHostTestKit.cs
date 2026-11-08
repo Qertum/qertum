@@ -27,6 +27,9 @@ internal static partial class IdentityHostTestKit
                 builder.UseSetting("IdentityService:SeedTestClients", "true");
             }
             builder.UseEnvironment(Environments.Production);
+            // The web UI address as both deploy images inject it; the seeded localhost ones are Development only.
+            builder.UseSetting("IdentityService:EnableServiceDiscoveryRedirectUris", "true");
+            builder.UseSetting("Services:webfrontend:https:0", "https://localhost:7077");
             builder.UseSetting("IdentityService:Authority", Authority);
             builder.UseSetting("IdentityService:DataPath", dataPath);
             builder.UseSetting("IdentityService:DisableTransportSecurity", "true");

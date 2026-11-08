@@ -26,10 +26,25 @@ public class JsonClientStore
     /// <summary>Client ids that exist only for the integration tests.</summary>
     internal static readonly string[] TestClientIds = ["qertum-test-m2m", "qertum-test-viewer"];
 
+    /// <summary>
+    /// The web UI's local development addresses (<c>Qertum.Web/Properties/launchSettings.json</c>). Seeded and
+    /// registered only in Development: elsewhere whoever runs a service on such a port on the user's machine could
+    /// start a sign-in for the public <c>qertum-web</c> client with its own PKCE verifier and receive the code.
+    /// </summary>
+    internal static readonly string[] DevelopmentRedirectUris =
+        ["https://localhost:7077/signin-oidc", "http://localhost:5137/signin-oidc"];
+
+    /// <summary>Sign-out counterparts of <see cref="DevelopmentRedirectUris"/>.</summary>
+    internal static readonly string[] DevelopmentPostLogoutRedirectUris =
+        ["https://localhost:7077/signout-callback-oidc", "http://localhost:5137/signout-callback-oidc"];
+
+    private readonly bool _isDevelopment;
+
     public JsonClientStore(ILogger<JsonClientStore> logger, IHostApplicationLifetime lifetime,
-        IdentityServiceOptions? options = null, string? directory = null)
+        IdentityServiceOptions? options = null, string? directory = null, bool isDevelopment = false)
     {
         _logger = logger;
+        _isDevelopment = isDevelopment;
         _configuredApiSecret = options?.ApiClientSecret;
         _seedTestClients = options?.SeedTestClients ?? false;
         _directory = directory ?? AppContext.BaseDirectory;
@@ -100,16 +115,10 @@ public class JsonClientStore
                 ClientType = OpenIddictConstants.ClientTypes.Public,
                 ConsentType = OpenIddictConstants.ConsentTypes.Implicit,
                 DisplayName = "Qertum Web",
-                RedirectUris =
-                {
-                    "https://localhost:7077/signin-oidc",
-                    "http://localhost:5137/signin-oidc"
-                },
-                PostLogoutRedirectUris =
-                {
-                    "https://localhost:7077/signout-callback-oidc",
-                    "http://localhost:5137/signout-callback-oidc"
-                },
+                // Outside Development the web UI's address comes from service discovery (both deploy images
+                // inject it) or is added to clients.json by the operator.
+                RedirectUris = _isDevelopment ? [.. DevelopmentRedirectUris] : [],
+                PostLogoutRedirectUris = _isDevelopment ? [.. DevelopmentPostLogoutRedirectUris] : [],
                 Permissions =
                 {
                     OpenIddictConstants.Permissions.Endpoints.Authorization,

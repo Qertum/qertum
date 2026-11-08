@@ -2,8 +2,8 @@
 .SYNOPSIS
 Verify a backup archive of the multi-container deployment: manifest, then an offline open of the restored copy. Stops nothing.
 .DESCRIPTION
-Runs the single-container restore-test.ps1 against qertum-apiservice. -Image <ref> overrides the image used for the
-offline check (default: the image of qertum-apiservice). Exit codes: 0 identical and usable, 1 mismatch, an archive
+Runs the single-container restore-test.ps1 against qertum-data-init. -Image <ref> overrides the image used for the
+offline check (default: the image of qertum-data-init). Exit codes: 0 identical and usable, 1 mismatch, an archive
 that cannot be extracted, or a failed check, 2 could not test. Requires PowerShell 7 (pwsh).
 #>
 #Requires -Version 7.0
@@ -20,5 +20,5 @@ $ErrorActionPreference = "Stop"
 # A hashtable splats by name; an array would pass '-Image' as a positional value.
 $Rest = @{}
 if ($Image) { $Rest['Image'] = $Image }
-& "$PSScriptRoot\..\single-container\restore-test.ps1" -Target $Target -Container "qertum-apiservice" @Rest
+& "$PSScriptRoot\..\single-container\restore-test.ps1" -Target $Target -Container "qertum-data-init" @Rest
 exit $LASTEXITCODE

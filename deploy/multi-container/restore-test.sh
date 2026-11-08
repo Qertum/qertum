@@ -2,7 +2,7 @@
 #
 # Verify a backup archive of the multi-container deployment against its manifest. Stops nothing:
 # the single-container restore-test.sh extracts into a scratch volume and only records the result
-# on the volume that qertum-apiservice mounts.
+# on the volume that qertum-data-init mounts.
 #
 # Usage: ./restore-test.sh [--image <ref>] <archive.tar.gz | backup-dir>
 # Exit:  0 identical and usable   1 mismatch, unextractable, or a failed check   2 could not test
@@ -14,4 +14,4 @@ if [ $# -lt 1 ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "${SCRIPT_DIR}/../single-container/restore-test.sh" "$@" "qertum-apiservice"
+exec "${SCRIPT_DIR}/../single-container/restore-test.sh" "$@" "qertum-data-init"

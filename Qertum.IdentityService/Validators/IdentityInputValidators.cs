@@ -11,10 +11,17 @@ namespace Qertum.IdentityService.Validators;
 
 public sealed class LoginInputValidator : AbstractValidator<LoginModel.InputModel>
 {
+    /// <summary>Longest username the sign-in form accepts; checked before any attempt is reserved or hashed.</summary>
+    public const int MaxUsernameLength = 256;
+
+    /// <summary>Longest password the sign-in form accepts (new passwords are capped at 200).</summary>
+    public const int MaxPasswordLength = 1024;
+
     public LoginInputValidator()
     {
-        RuleFor(x => x.Username).NotEmpty();
-        RuleFor(x => x.Password).NotEmpty();
+        // Unauthenticated input: an unbounded value would be copied into rate-limit keys and hashed on every attempt.
+        RuleFor(x => x.Username).NotEmpty().MaximumLength(MaxUsernameLength);
+        RuleFor(x => x.Password).NotEmpty().MaximumLength(MaxPasswordLength);
     }
 }
 

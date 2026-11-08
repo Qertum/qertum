@@ -580,7 +580,7 @@ public sealed class IdentityServiceTests
             .Build();
 
     private static async Task<IReadOnlyList<string>> SeedWebClientAndReadRedirectUrisAsync(
-        bool serviceDiscoveryEnabled, CancellationToken cancellationToken)
+        bool serviceDiscoveryEnabled, CancellationToken cancellationToken, string environment = "Production")
     {
         await using var host = await CreateSeedHostAsync(cancellationToken);
         var sp = host.Provider;
@@ -592,7 +592,8 @@ public sealed class IdentityServiceTests
                 ClientId = "qertum-web",
                 ClientType = OpenIddictConstants.ClientTypes.Public,
                 DisplayName = "Qertum Web",
-                RedirectUris = { "https://configured.example/signin-oidc" },
+                // clients.json of every installation seeded before 1.0.0-rc8 also lists the localhost dev addresses.
+                RedirectUris = ["https://configured.example/signin-oidc", .. JsonClientStore.DevelopmentRedirectUris],
                 Permissions = { OpenIddictConstants.Permissions.Endpoints.Token }
             }
         ]);
@@ -606,7 +607,8 @@ public sealed class IdentityServiceTests
 
         var seedService = new ClientSeedHostedService(
             sp, clientStore, WebFrontendDiscoveryConfiguration(), options,
-            NullLogger<ClientSeedHostedService>.Instance);
+            NullLogger<ClientSeedHostedService>.Instance,
+            new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = environment });
         await seedService.StartAsync(cancellationToken);
 
         await using var verifyScope = sp.CreateAsyncScope();
@@ -624,6 +626,42 @@ public sealed class IdentityServiceTests
             serviceDiscoveryEnabled: false, TestContext.Current.CancellationToken);
 
         Assert.Equal(["https://configured.example/signin-oidc"], uris);
+    }
+
+    [Fact]
+    public async Task ClientSeed_OutsideDevelopment_NeverRegistersTheLocalhostDevelopmentRedirectUris()
+    {
+        // A public client accepting http://localhost:5137 in production lets anything listening on that port of the
+        // user's machine start a sign-in with its own PKCE verifier and receive the authorization code.
+        var production = await SeedWebClientAndReadRedirectUrisAsync(
+            serviceDiscoveryEnabled: false, TestContext.Current.CancellationToken);
+        var development = await SeedWebClientAndReadRedirectUrisAsync(
+            serviceDiscoveryEnabled: false, TestContext.Current.CancellationToken, Environments.Development);
+
+        Assert.Equal(["https://configured.example/signin-oidc"], production);
+        Assert.Subset(development.ToHashSet(), JsonClientStore.DevelopmentRedirectUris.ToHashSet());
+    }
+
+    [Fact]
+    public void JsonClientStore_SeedsTheLocalhostDevelopmentRedirectUrisOnlyInDevelopment()
+    {
+        var production = Path.Combine(Path.GetTempPath(), "qertum-seed-" + Guid.NewGuid().ToString("N"));
+        var development = Path.Combine(Path.GetTempPath(), "qertum-seed-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var lifetime = new TestApplicationLifetime();
+            var web = (string dir, bool dev) => new JsonClientStore(NullLogger<JsonClientStore>.Instance, lifetime, null, dir, dev)
+                .GetAll().Single(c => c.ClientId == "qertum-web");
+
+            Assert.Empty(web(production, false).RedirectUris);
+            Assert.Empty(web(production, false).PostLogoutRedirectUris);
+            Assert.Equal(JsonClientStore.DevelopmentRedirectUris, web(development, true).RedirectUris);
+        }
+        finally
+        {
+            foreach (var dir in new[] { production, development })
+                try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
     }
 
     [Fact]

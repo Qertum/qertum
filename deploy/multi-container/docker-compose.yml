@@ -1,4 +1,7 @@
-# Multi-container Qertum on one host. CA hosts share /data; identity and web mount only their own subdirectories.
+# Multi-container Qertum on one host. CA hosts share /data; identity and web mount only their own subdirectories,
+# and the CA hosts see neither of those (an empty tmpfs hides /data/identity and /data/web; API and the queue
+# consumer get identity/audit-logs back read-only for audit checkpoints). Backup and restore borrow the whole
+# volume from qertum-data-init, the only container that mounts all of it.
 # Same data layout as deploy/single-container, so a single-container volume can be mounted here
 # unchanged. NOT scale-out: api, acme, est and queueconsumer share one SQLite file and
 # in-process channels, so run exactly one of each.
@@ -29,6 +32,8 @@ x-qertum-service: &qertum-service
 services:
   data-init:
     image: ${QERTUM_IMAGE:?set QERTUM_IMAGE}
+    # Load-bearing name: backup.sh, restore.sh and restore-test.sh take the full /data volume from it.
+    container_name: qertum-data-init
     restart: "no"
     entrypoint: ["/bin/sh", "/init-data.sh"]
     volumes:
@@ -76,6 +81,25 @@ services:
     container_name: qertum-apiservice
     volumes:
       - ${QERTUM_DATA:-qertum-data}:/data
+      # Identity's users, keys and secret storage, and web's key ring, are not the CA hosts' to read.
+      - &hide-identity
+        type: tmpfs
+        target: /data/identity
+        tmpfs:
+          mode: 0o755
+      - &hide-web
+        type: tmpfs
+        target: /data/web
+        tmpfs:
+          mode: 0o755
+      - &identity-audit-logs
+        type: volume
+        source: ${QERTUM_DATA:-qertum-data}
+        target: /data/identity/audit-logs
+        read_only: true
+        volume:
+          subpath: identity/audit-logs
+          nocopy: true
     environment:
       <<: *qertum-env
       SERVICE: apiservice
@@ -113,6 +137,8 @@ services:
     container_name: qertum-acmeservice
     volumes:
       - ${QERTUM_DATA:-qertum-data}:/data
+      - *hide-identity
+      - *hide-web
     environment:
       <<: *qertum-env
       SERVICE: acmeservice
@@ -132,6 +158,8 @@ services:
       SERVICE: estservice
     volumes:
       - ${QERTUM_DATA:-qertum-data}:/data
+      - *hide-identity
+      - *hide-web
       - ${QERTUM_EST_TLS_CERT:?set QERTUM_EST_TLS_CERT to a PEM certificate chain}:/run/est/tls.crt:ro
       - ${QERTUM_EST_TLS_KEY:?set QERTUM_EST_TLS_KEY to its PEM private key}:/run/est/tls.key:ro
     ports:
@@ -147,6 +175,9 @@ services:
     container_name: qertum-queueconsumer
     volumes:
       - ${QERTUM_DATA:-qertum-data}:/data
+      - *hide-identity
+      - *hide-web
+      - *identity-audit-logs
     environment:
       <<: *qertum-env
       SERVICE: queueconsumer

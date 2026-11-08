@@ -3,9 +3,9 @@
 # Back up the /data volume of the multi-container deployment.
 #
 # SQLite and the CA files are not safe to archive while services write, so every Qertum container
-# is stopped for the duration. This wrapper stops all of them except the one that supplies the volume
-# (qertum-apiservice), then runs the single-container backup.sh against that one, which stops it,
-# archives, records the status and restarts it. Valkey keeps running: it holds only regenerable cache
+# is stopped for the duration. This wrapper stops all of them, then runs the single-container backup.sh
+# against qertum-data-init, the only container that mounts the whole volume (the CA hosts see identity/
+# and web/ as an empty tmpfs), which archives and records the status. Valkey keeps running: it holds only regenerable cache
 # entries. # qertum-cache keeps running
 # The other containers are restarted on any exit, including a failure.
 #
@@ -13,8 +13,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VOLUME_CONTAINER="qertum-apiservice"
-OTHERS="qertum-identityservice qertum-webfrontend qertum-acmeservice qertum-estservice qertum-queueconsumer"
+VOLUME_CONTAINER="qertum-data-init"
+OTHERS="qertum-apiservice qertum-identityservice qertum-webfrontend qertum-acmeservice qertum-estservice qertum-queueconsumer"
 
 stopped=""
 restart_others() {

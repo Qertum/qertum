@@ -46,10 +46,14 @@ and the queue consumer. Configure the TLS proxy below, browse to `https://<QERTU
 - The initializer creates the two subdirectories and fixes their ownership before identity/web start.
   It preserves every existing file and copies the legacy identity seed secret into `identity/` only
   when needed. Web sessions from earlier deployments need a fresh sign-in once; new web keys persist.
-- The disk layout remains compatible with single-container backups. API still mounts the whole volume,
-  so existing backup/restore wrappers include identity and web state. The queue consumer still sees
-  identity audit logs for checkpoints. This isolates web/identity from CA files; CA hosts retain the
-  shared SQLite/key access required by this deployment.
+- API, ACME, EST and the queue consumer mount the volume but see `/data/identity` and `/data/web` as
+  empty in-memory directories, so a compromised CA host cannot read the identity provider's users,
+  signing keys and secret storage or the web key ring (from 1.0.0-rc8). API and the queue consumer get
+  `identity/audit-logs` back read-only for audit checkpoints. The CA hosts still share the SQLite
+  database and CA keys, as this deployment requires.
+- The disk layout remains compatible with single-container backups. The `qertum-data-init` container
+  is the only one that mounts the whole volume; the backup and restore wrappers take it from there, so
+  archives include identity and web state.
 - Audit lines are hash-chained; the `AuditCheckpoint` webhook gives an off-host anchor for `qca audit verify`. How to use it and what it cannot detect is in the single-container README under "Tamper-evident audit log".
 - If a CA key is compromised, follow [Issuer Compromise Recovery](https://github.com/Qertum/qertum/wiki/Issuer-Compromise-Recovery); a restore from backup does not help.
 - Step-up (a second factor for the most sensitive operations) works the same way as in the single container: set `Identity__StepUp__Enabled=true` on `qertum-apiservice` and use an identity provider that emits `acr` and `auth_time`. See "Require MFA for sensitive operations" in the single-container README and the claims contract in [Identity Providers](https://github.com/Qertum/qertum/wiki/Identity-Providers).
@@ -134,10 +138,12 @@ deploy/multi-container/restore-test.sh [--image <ref>] <archive|dir>   # PowerSh
 deploy/multi-container/restore.sh <archive>            # PowerShell: restore.ps1
 ```
 
-`backup` and `restore` stop every Qertum container except `qertum-apiservice` (which supplies the
-volume), delegate to the single-container scripts unchanged, and restart the others on any exit,
-including a failure or declining the restore prompt. Valkey keeps running. `restore-test` stops
-nothing; its offline check uses the image of `qertum-apiservice` unless you pass `--image`. The status files, manifest, offline check and exit codes are the ones of the single-container scripts, described under
+`backup` and `restore` stop every Qertum container, delegate to the single-container scripts unchanged
+against `qertum-data-init` (the only container that mounts the whole volume; it must exist, so start the
+stack with `docker compose up` once), and restart the stopped containers on any exit, including a failure
+or declining the restore prompt. `restore` first re-runs `qertum-data-init` on the restored volume, which
+also adds the directories an archive from an older release lacks. Valkey keeps running. `restore-test`
+stops nothing; its offline check uses the image of `qertum-data-init` unless you pass `--image`. The status files, manifest, offline check and exit codes are the ones of the single-container scripts, described under
 [Backup and Restore](https://github.com/Qertum/qertum/wiki/Backup-and-Restore); the `.ps1` twins need PowerShell 7 (`pwsh`); Windows PowerShell 5.1 is not supported.
 
 ## Moving from the single container

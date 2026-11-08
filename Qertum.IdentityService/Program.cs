@@ -75,7 +75,8 @@ builder.Services.AddSingleton(sp => new JsonClientStore(
     sp.GetRequiredService<ILogger<JsonClientStore>>(),
     sp.GetRequiredService<IHostApplicationLifetime>(),
     identityOptions,
-    dataPath));
+    dataPath,
+    builder.Environment.IsDevelopment()));
 builder.Services.AddHostedService<ClientSeedHostedService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

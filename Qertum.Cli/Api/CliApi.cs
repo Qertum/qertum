@@ -98,6 +98,14 @@ internal static class CliApi
             await Console.Error.WriteLineAsync(line);
     }
 
-    public static string Trunc(string? s, int max) =>
-        string.IsNullOrEmpty(s) ? "-" : s.Length <= max ? s : s[..(max - 1)] + "…";
+    /// <summary>
+    /// A table cell: line breaks and tabs become spaces (a newline in a common name would forge a row), other control
+    /// characters print as <c>?</c> (<see cref="TerminalSafeWriter"/>), then cut to <paramref name="max"/>.
+    /// </summary>
+    public static string Trunc(string? s, int max)
+    {
+        if (string.IsNullOrEmpty(s)) return "-";
+        s = TerminalSafeWriter.Neutralize(s.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' '));
+        return s.Length <= max ? s : s[..(max - 1)] + "…";
+    }
 }

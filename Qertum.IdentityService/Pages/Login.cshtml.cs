@@ -12,8 +12,9 @@ namespace Qertum.IdentityService.Pages;
 
 /// <summary>
 /// Sign-in page. Attempt reservations are keyed by username, with the same response for known
-/// and unknown usernames.
+/// and unknown usernames. The form body is capped, so an oversized post is refused before it is bound.
 /// </summary>
+[RequestSizeLimit(LoginModel.MaxRequestBytes)]
 public sealed class LoginModel(
     JsonUserStore userStore,
     IPasswordAttemptLimiter attemptLimiter,
@@ -22,6 +23,9 @@ public sealed class LoginModel(
 {
     // Optional so code that constructs the page directly keeps compiling; DI supplies the registered one.
     private readonly IValidator<InputModel> _validator = validator ?? new LoginInputValidator();
+
+    /// <summary>Largest sign-in post accepted (username, password, return URL and antiforgery token fit easily).</summary>
+    public const int MaxRequestBytes = 64 * 1024;
 
     /// <summary>Password checks allowed per username inside <see cref="Window"/>.</summary>
     public const int MaxAttempts = PasswordAttemptLimiter.MaxAttempts;

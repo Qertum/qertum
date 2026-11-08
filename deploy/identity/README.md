@@ -19,12 +19,11 @@ from that checkout. The release's deploy bundle carries this folder for referenc
    password change before the account can be used for anything else: no token is issued for
    any grant, and the signed-in session can only reach the change-password page and sign-out
    until the password is changed.
-5. **Replace the seeded redirect URIs.** On an empty volume the provider also seeds
-   `/data/clients.json` with localhost development placeholders
-   (`https://localhost:7077/signin-oidc`, `http://localhost:5137/signin-oidc` and their
-   `signout-callback-oidc` counterparts). Edit `/data/clients.json`, replace those with
-   your application's real URLs, and restart the container — otherwise every login ends
-   in an `invalid_redirect_uri` error. See [Adding a client](#adding-a-client).
+5. **Add your redirect URIs.** On an empty volume the provider also seeds `/data/clients.json`
+   with a `qertum-web` client that has no redirect URIs outside Development (the web UI's
+   localhost development addresses are seeded, and registered, only in Development). Edit
+   `/data/clients.json`, add your application's real URLs, and restart the container —
+   otherwise every login ends in an `invalid_redirect_uri` error. See [Adding a client](#adding-a-client).
 6. Point each consuming application at this provider by setting its `Identity__Authority`
    to the same value as `IdentityService__Authority`.
 

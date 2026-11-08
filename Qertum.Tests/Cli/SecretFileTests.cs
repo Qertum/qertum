@@ -31,7 +31,7 @@ public sealed class SecretFileTests : IDisposable
     }
 
     [Fact]
-    public async Task OverwritingAnOpenFile_NarrowsItToTheOwnerFirst()
+    public async Task OverwritingAReadableFile_LeavesAnOwnerOnlyFile()
     {
         if (OperatingSystem.IsWindows()) { Assert.Skip("Unix file modes only."); return; }
         // A key downloaded by an older qca sits there world-readable; a new download must not keep that mode.
@@ -43,6 +43,38 @@ public sealed class SecretFileTests : IDisposable
 
         Assert.Equal(OwnerOnly, File.GetUnixFileMode(path));
         Assert.Equal("new"u8.ToArray(), await File.ReadAllBytesAsync(path, Ct));
+    }
+
+    [Fact]
+    public async Task OverwritingASymbolicLink_ReplacesTheLinkAndLeavesItsTargetAlone()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Skip("Symbolic links need privileges on Windows."); return; }
+        // A local attacker plants a link at the predictable output path; the download must not write through it.
+        var victim = Path.Combine(_dir, "victim.txt");
+        await File.WriteAllBytesAsync(victim, "precious"u8.ToArray(), Ct);
+        File.SetUnixFileMode(victim, OwnerOnly | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        var path = Path.Combine(_dir, "leaf.key");
+        File.CreateSymbolicLink(path, victim);
+
+        await SecretFile.WriteAsync(path, "key"u8.ToArray(), overwrite: true, Ct);
+
+        Assert.Null(new FileInfo(path).LinkTarget);
+        Assert.Equal("key"u8.ToArray(), await File.ReadAllBytesAsync(path, Ct));
+        Assert.Equal(OwnerOnly, File.GetUnixFileMode(path));
+        Assert.Equal("precious"u8.ToArray(), await File.ReadAllBytesAsync(victim, Ct));
+        Assert.Equal(OwnerOnly | UnixFileMode.GroupRead | UnixFileMode.OtherRead, File.GetUnixFileMode(victim));
+        Assert.Equal(["leaf.key", "victim.txt"], Directory.GetFileSystemEntries(_dir).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public async Task WithoutOverwrite_ASymbolicLinkIsRefused()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Skip("Symbolic links need privileges on Windows."); return; }
+        var path = Path.Combine(_dir, "ca.key");
+        File.CreateSymbolicLink(path, Path.Combine(_dir, "missing-target"));
+
+        await Assert.ThrowsAsync<IOException>(() => SecretFile.WriteAsync(path, "new"u8.ToArray(), overwrite: false, Ct));
+        Assert.False(File.Exists(Path.Combine(_dir, "missing-target")));
     }
 
     [Fact]

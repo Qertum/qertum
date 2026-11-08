@@ -1,7 +1,8 @@
 #!/bin/sh
 # Prepare subdirectory mounts without moving or replacing existing state. Runs once before identity and web.
 set -eu
-mkdir -p /data/identity /data/web
+# identity/audit-logs is mounted read-only into API and the queue consumer (audit checkpoints), so it must exist first.
+mkdir -p /data/identity/audit-logs /data/web
 # Older layouts stored this identity-only seed secret at the volume root. Keep the old copy for rollback.
 if [ -L /data/identity/.api-introspection-secret ] || { [ -e /data/identity/.api-introspection-secret ] && [ ! -f /data/identity/.api-introspection-secret ]; }; then
   echo "error: identity seed secret must be a regular file, not a symlink or directory." >&2

@@ -27,9 +27,17 @@ IDENTITY_DATA_DIR="${DATA_DIR}/identity"
 if [ "$(id -u)" = "0" ]; then
   mkdir -p "${DATA_DIR}" "${IDENTITY_DATA_DIR}"
   app_uid="$(id -u app)"
-  if [ "$(stat -c %u "${DATA_DIR}")" != "${app_uid}" ] || find "${DATA_DIR}" -not -user app -print -quit | grep -q .; then
+  # The CA hosts see identity/ and web/ only as an empty tmpfs (plus identity/audit-logs read-only); those belong
+  # to data-init and identity, so the ownership fix leaves them alone (a chown into the read-only mount would fail).
+  case "${SERVICE}" in
+    apiservice|acmeservice|estservice|queueconsumer)
+      not_app() { find "${DATA_DIR}" \( -path "${IDENTITY_DATA_DIR}" -o -path "${DATA_DIR}/web" \) -prune -o -not -user app "$@"; } ;;
+    *)
+      not_app() { find "${DATA_DIR}" -not -user app "$@"; } ;;
+  esac
+  if [ "$(stat -c %u "${DATA_DIR}")" != "${app_uid}" ] || [ -n "$(not_app -print -quit)" ]; then
     echo "Making ${DATA_DIR} writable for the unprivileged app user (one-time after an upgrade)..."
-    chown -R app:app "${DATA_DIR}" || echo "WARNING: could not chown ${DATA_DIR}; the service may be unable to write to it." >&2
+    not_app -print0 | xargs -0 -r chown -h app:app || echo "WARNING: could not chown ${DATA_DIR}; the service may be unable to write to it." >&2
   fi
   export HOME=/home/app
   # `--init-groups` would reset the supplementary groups to those of `app` and silently drop the one

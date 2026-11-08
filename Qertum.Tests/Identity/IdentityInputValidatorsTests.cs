@@ -21,6 +21,19 @@ public sealed class IdentityInputValidatorsTests
     }
 
     [Fact]
+    public void Login_RefusesOversizedUsernamesAndPasswords_BeforeAnyAttemptIsSpent()
+    {
+        // Unauthenticated input went into rate-limit keys and the password hasher at any length.
+        var validator = new LoginInputValidator();
+
+        Assert.False(validator.Validate(new LoginModel.InputModel { Username = new string('a', 257), Password = "x" }).IsValid);
+        Assert.False(validator.Validate(new LoginModel.InputModel { Username = "alice", Password = new string('p', 1025) }).IsValid);
+        Assert.True(validator.Validate(new LoginModel.InputModel { Username = new string('a', 256), Password = new string('p', 1024) }).IsValid);
+        var limit = Assert.Single(typeof(LoginModel).GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute), inherit: false));
+        Assert.NotNull(limit);
+    }
+
+    [Fact]
     public void Profile_RequiresADisplayNameAndAcceptsAnEmptyEmail()
     {
         var validator = new ProfileInputValidator();
