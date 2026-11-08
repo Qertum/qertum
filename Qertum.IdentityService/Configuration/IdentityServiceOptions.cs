@@ -98,6 +98,14 @@ public sealed class IdentityServiceOptions
     /// </summary>
     public int CertificateRotationCheckHours { get; set; } = 24;
 
+    /// <summary>
+    /// Lifetime of issued access tokens, in minutes (1 to 60). Defaults to 10. The API validates tokens locally and
+    /// cannot see a user being disabled, deleted, demoted or having the password changed; that reaches it at the next
+    /// refresh, which the identity provider refuses or answers with the current roles. So this is the longest a
+    /// removed user keeps API access. The web UI and qca refresh on their own.
+    /// </summary>
+    public int AccessTokenLifetimeMinutes { get; set; } = 10;
+
     /// <summary>Audit log of user and role administration.</summary>
     public IdentityAuditLogOptions AuditLog { get; set; } = new();
 
@@ -152,6 +160,12 @@ public sealed class IdentityServiceOptions
         {
             throw new InvalidOperationException(
                 "IdentityService:CertificateRotationCheckHours must be greater than zero.");
+        }
+
+        if (AccessTokenLifetimeMinutes is < 1 or > 60)
+        {
+            throw new InvalidOperationException(
+                "IdentityService:AccessTokenLifetimeMinutes must be between 1 and 60.");
         }
 
         if (string.IsNullOrWhiteSpace(Authority))

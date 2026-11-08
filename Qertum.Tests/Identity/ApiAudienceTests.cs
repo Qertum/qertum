@@ -48,6 +48,31 @@ public sealed class ApiAudienceTests : IDisposable
         Assert.Equal(expectAudience, Audiences(accessToken).Contains("qertum-api"));
     }
 
+    [Fact]
+    public async Task AccessTokens_LiveTenMinutes_SoARemovedUserLosesApiAccessAtTheNextRefresh()
+    {
+        // AI Scan 385: the API validates tokens locally, so a disabled or deleted user's token stayed usable for the
+        // OpenIddict default of an hour. Refresh re-checks the user; the token lifetime bounds the gap.
+        await using var factory = IdentityHostTestKit.CreateFactory(_dataPath, seedTestClients: true);
+        using var client = IdentityHostTestKit.CreateClient(factory);
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials", ["client_id"] = "qertum-test-m2m",
+            ["client_secret"] = "test-m2m-secret", ["scope"] = "qertum-api"
+        });
+        using var response = await client.PostAsync("/connect/token", form, Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.IsSuccessStatusCode, body);
+
+        var root = JsonDocument.Parse(body).RootElement;
+        Assert.InRange(root.GetProperty("expires_in").GetInt32(), 590, 600);
+        var payload = JsonDocument.Parse(Base64UrlDecode(root.GetProperty("access_token").GetString()!.Split('.')[1])).RootElement;
+        Assert.Equal(600, payload.GetProperty("exp").GetInt64() - payload.GetProperty("iat").GetInt64());
+    }
+
+    private static byte[] Base64UrlDecode(string value) =>
+        Convert.FromBase64String(value.Replace('-', '+').Replace('_', '/').PadRight(value.Length + (4 - value.Length % 4) % 4, '='));
+
     [Theory]
     [InlineData(IdentityHostTestKit.DeviceFlowScope, true)]
     [InlineData("openid profile roles offline_access", false)]

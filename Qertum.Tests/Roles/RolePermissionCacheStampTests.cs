@@ -80,6 +80,43 @@ public sealed class RolePermissionCacheStampTests : IDisposable
         Assert.Equal(afterChange, await shared.GetStringAsync(RolePermissionService.VersionCacheKey, ct));
     }
 
+    /// <summary>A shared cache that can be switched off, as when Valkey stops.</summary>
+    private sealed class SwitchableCache(IDistributedCache inner) : IDistributedCache
+    {
+        public bool Down { get; set; }
+        private void Check() { if (Down) throw new InvalidOperationException("cache down"); }
+        public byte[]? Get(string key) { Check(); return inner.Get(key); }
+        public Task<byte[]?> GetAsync(string key, CancellationToken token = default) { Check(); return inner.GetAsync(key, token); }
+        public void Refresh(string key) { Check(); inner.Refresh(key); }
+        public Task RefreshAsync(string key, CancellationToken token = default) { Check(); return inner.RefreshAsync(key, token); }
+        public void Remove(string key) { Check(); inner.Remove(key); }
+        public Task RemoveAsync(string key, CancellationToken token = default) { Check(); return inner.RemoveAsync(key, token); }
+        public void Set(string key, byte[] value, DistributedCacheEntryOptions options) { Check(); inner.Set(key, value, options); }
+        public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default) { Check(); return inner.SetAsync(key, value, options, token); }
+    }
+
+    [Fact]
+    public async Task RevokeWhileTheSharedCacheIsDown_IsSeenByTheOtherInstanceAtOnce()
+    {
+        // AI Scan 384: with the stamp unreadable the reader kept its cached grant for up to 60 seconds.
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await PolicyTestDb.CreateAsync(ct);
+        var shared = new SwitchableCache(SharedCache());
+        var writer = Instance(scope, shared);
+        var reader = Instance(scope, shared);
+        await writer.SetPermissionsForRoleAsync("ops", [AppPermissions.CertificatesManage], "tester", ct);
+        Assert.Equal([AppPermissions.CertificatesManage], await reader.GetEffectivePermissionsAsync(["ops"], ct));
+
+        shared.Down = true;
+        await writer.SetPermissionsForRoleAsync("ops", [], "tester", ct);
+        Assert.Empty(await reader.GetEffectivePermissionsAsync(["ops"], ct));
+
+        // Back up but empty (Valkey keeps nothing across a restart): the old cached grant must stay unreachable.
+        shared.Down = false;
+        await shared.RemoveAsync(RolePermissionService.VersionCacheKey, ct);
+        Assert.Empty(await reader.GetEffectivePermissionsAsync(["ops"], ct));
+    }
+
     [Fact]
     public async Task UnavailableCache_StillAnswers()
     {

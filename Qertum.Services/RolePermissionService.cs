@@ -162,24 +162,30 @@ public sealed class RolePermissionService(
     /// </summary>
     public const string VersionCacheKey = "role-permissions:version";
 
-    private string _lastKnownVersion = "0";
-
-    private async Task<string> GetVersionAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// The current shared stamp, or null when it cannot be read. Null means another instance may have changed a
+    /// grant this instance cannot hear about, so the caller reads the database instead of any cached grant (AI Scan
+    /// 384: reusing the last stamp let a revoked permission keep working for up to <see cref="CacheTtl"/>). A
+    /// missing stamp (a fresh or restarted cache, whose saves during an outage were never published) is replaced by
+    /// a new one, which makes every entry cached before it unreachable.
+    /// </summary>
+    private async Task<string?> GetVersionAsync(CancellationToken cancellationToken)
     {
         try
         {
             var stamp = await sharedCache.GetStringAsync(VersionCacheKey, cancellationToken);
             if (!string.IsNullOrEmpty(stamp))
-                _lastKnownVersion = stamp;
+                return stamp;
+            stamp = Guid.NewGuid().ToString("N");
+            await sharedCache.SetStringAsync(VersionCacheKey, stamp, cancellationToken);
+            return stamp;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // An unreachable shared cache degrades to per-instance staleness, never to a failed
-            // authorization: the last stamp we saw keeps the existing entries usable.
-            logger.LogWarning(ex, "Shared permission stamp unavailable; using the last known value.");
+            // Never a failed authorization: the grants are read from the database, uncached, until the cache answers.
+            logger.LogWarning(ex, "Shared permission stamp unavailable; reading role permissions from the database.");
+            return null;
         }
-
-        return _lastKnownVersion;
     }
 
     private async Task BumpVersionAsync(CancellationToken cancellationToken)
@@ -188,7 +194,6 @@ public sealed class RolePermissionService(
         try
         {
             await sharedCache.SetStringAsync(VersionCacheKey, stamp, cancellationToken);
-            _lastKnownVersion = stamp;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -207,7 +212,7 @@ public sealed class RolePermissionService(
 
         var version = await GetVersionAsync(cancellationToken);
         var cacheKey = $"{PermissionsCacheTag}:{version}:{string.Join(",", roleList.Select(r => r.ToLowerInvariant()).Order(StringComparer.Ordinal))}";
-        if (cache.TryGetValue(cacheKey, out IReadOnlyList<string>? cached) && cached is not null)
+        if (version is not null && cache.TryGetValue(cacheKey, out IReadOnlyList<string>? cached) && cached is not null)
             return cached;
 
         var permissions = await dbContext.RolePermissions
@@ -215,6 +220,8 @@ public sealed class RolePermissionService(
             .Select(rp => rp.Permission)
             .Distinct()
             .ToListAsync(cancellationToken);
+        if (version is null)
+            return permissions;
 
         cache.Set<IReadOnlyList<string>>(cacheKey, permissions,
             new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheTtl }

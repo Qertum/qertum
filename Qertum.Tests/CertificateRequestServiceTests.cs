@@ -507,6 +507,40 @@ public sealed class CertificateRequestServiceTests
     }
 
     [Fact]
+    public async Task SetupOrUpdateSettingsAsync_FirstSave_IgnoresPostedValuesOfFieldsOtherRoutesOwn()
+    {
+        // AI Scan 386: before the first save a settings.edit holder could post a weaker PQC stage and bypass the
+        // admin-only PUT /v1/settings/pqc-stage.
+        var ct = TestContext.Current.CancellationToken;
+        await using var testScope = await CreateTestScopeAsync();
+        // The scope seeds a settings row; this is about the first save, before any row exists.
+        await testScope.DbContext.Settings.ExecuteDeleteAsync(ct);
+        testScope.DbContext.ChangeTracker.Clear();
+
+        await testScope.Service.SetupOrUpdateSettingsAsync(new CaSettings
+        {
+            OrganizationName = "Contoso",
+            PqcStage = PqcStage.Pilot,
+            RequireTwoPersonApproval = true,
+            RequireIndependentCaApproval = false,
+            IssuerStrengthMode = IssuerStrengthMode.Off,
+            RevokedIssuerMode = RevokedIssuerMode.Retire,
+            CrlNumber = 9000,
+            BaseCrlNumber = 8999
+        }, TestActor, ct);
+
+        var stored = await testScope.DbContext.Settings.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PqcStage.Enforce, stored.PqcStage);
+        Assert.False(stored.RequireTwoPersonApproval);
+        Assert.True(stored.RequireIndependentCaApproval);
+        Assert.Equal(IssuerStrengthMode.Warn, stored.IssuerStrengthMode);
+        Assert.Equal(RevokedIssuerMode.HardStop, stored.RevokedIssuerMode);
+        Assert.Equal(0, stored.CrlNumber);
+        Assert.Null(stored.BaseCrlNumber);
+        Assert.Equal("Contoso", stored.OrganizationName);
+    }
+
+    [Fact]
     public async Task SetupOrUpdateSettingsAsync_UpdatesExistingRowIncludingCrlDistributionPoint()
     {
         var ct = TestContext.Current.CancellationToken;

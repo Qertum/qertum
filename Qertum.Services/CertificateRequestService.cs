@@ -1337,6 +1337,15 @@ public sealed class CertificateRequestService(
         if (existing == null)
         {
             settings.Id = 1;
+            // Every field another route owns starts at its secure default, whatever the client posted: the first
+            // save must not be a way around the admin-only routes (AI Scan 386: PqcStage was taken as posted, so a
+            // settings.edit holder could set Pilot before the first save and get classical issuance an admin had not
+            // allowed). The CRL counters belong to the CRL publisher.
+            var defaults = new CaSettings();
+            settings.PqcStage = defaults.PqcStage; // owned by PUT /v1/settings/pqc-stage (admin only)
+            settings.CrlNumber = defaults.CrlNumber;
+            settings.BaseCrlNumber = defaults.BaseCrlNumber;
+            settings.BaseCrlThisUpdateUtc = defaults.BaseCrlThisUpdateUtc;
             settings.RequireIndependentCaApproval = true;
             settings.RequireTwoPersonApproval = false; // owned by PUT /v1/settings/two-person-approval (admin only)
             settings.IssuerStrengthMode = IssuerStrengthMode.Warn; // owned by PUT /v1/settings/issuer-strength (admin only)

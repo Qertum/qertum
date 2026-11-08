@@ -154,6 +154,9 @@ builder.Services.AddOpenIddict()
         // Issue plain JWT access tokens (no encryption) so resource servers can validate without decrypting.
         options.DisableAccessTokenEncryption();
 
+        // Short-lived: the API cannot see a disabled, deleted or demoted user until the next refresh (AI Scan 385).
+        options.SetAccessTokenLifetime(TimeSpan.FromMinutes(identityOptions.AccessTokenLifetimeMinutes));
+
         var aspNetCoreOptions = options.UseAspNetCore()
                .EnableAuthorizationEndpointPassthrough()
                .EnableTokenEndpointPassthrough()
