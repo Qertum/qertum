@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Qertum.Services;
 
 /// <summary>
-/// Guarded access to the CRL cache. Redis can be down or slow; the CRL can always be rebuilt from the
+/// Guarded access to the CRL cache. Valkey can be down or slow; the CRL can always be rebuilt from the
 /// database, so a failed cache call is logged and reported, never allowed to fail a CRL request.
 /// Cancellation is not a cache failure and still propagates.
 /// </summary>

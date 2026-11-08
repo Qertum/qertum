@@ -291,7 +291,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
 
     /// <summary>Drops the revoked row's issuer's cached full and delta CRL so the next fetch lists it.</summary>
     /// <summary>
-    /// Drops the revoked row's issuer's cached full and delta CRL. True when both were dropped. Redis being
+    /// Drops the revoked row's issuer's cached full and delta CRL. True when both were dropped. Valkey being
     /// down is not an exception here: it is logged and reported as false so the caller can queue a retry.
     /// </summary>
     internal static async Task<bool> EvictCrlAsync(IDistributedCache cache, IIssuerRegistry issuers, CertificateRequest revoked,
@@ -308,8 +308,8 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
     /// <summary>
     /// Evicts, and when the cache cannot be reached queues a <see cref="WellKnownJobTypes.CrlRefresh"/> job
     /// for the issuer. The row is already <c>Revoked</c> here, so this is the only retry the eviction gets:
-    /// the job publishes a CRL that lists the revocation over whatever stale copy Redis still holds, and
-    /// the job queue retries it with backoff until Redis answers.
+    /// the job publishes a CRL that lists the revocation over whatever stale copy Valkey still holds, and
+    /// the job queue retries it with backoff until Valkey answers.
     /// </summary>
     internal static async Task EvictCrlOrQueueRefreshAsync(IDistributedCache cache, IIssuerRegistry issuers,
         IServiceProvider services, CertificateRequest revoked, ILogger logger, CancellationToken ct)

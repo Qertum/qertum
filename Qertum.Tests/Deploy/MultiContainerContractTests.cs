@@ -249,7 +249,7 @@ public sealed class MultiContainerContractTests
     }
 
     [Fact]
-    public void Compose_HasOneContainerPerService_PlusRedis_AllNamedForTheBackupWrappers()
+    public void Compose_HasOneContainerPerService_PlusValkey_AllNamedForTheBackupWrappers()
     {
         var compose = Read("docker-compose.yml");
 
@@ -271,6 +271,14 @@ public sealed class MultiContainerContractTests
         Assert.DoesNotContain("ports:", cache);
         Assert.Contains("valkey/valkey:9.1@sha256:", cache);
         Assert.Contains("valkey-server", cache);
+    }
+
+    [Fact]
+    public void Entrypoint_TakesTheValkeyAddress_AndStillReadsTheOldRedisName()
+    {
+        Assert.Contains(
+            "export ConnectionStrings__cache=\"${VALKEY_ADDRESS:-${REDIS_ADDRESS:-cache:6379}}\"",
+            Read("entrypoint.sh"));
     }
 
     [Fact]

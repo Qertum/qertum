@@ -41,7 +41,7 @@ public sealed class CrlPublisher(
     /// <summary>
     /// As <see cref="PublishFullCrlAsync(Issuers.IssuerHandle, CancellationToken)"/>. With
     /// <paramref name="tolerateCacheFailure"/> a cache that cannot be written or cleared is logged and
-    /// ignored, which is what a CRL request needs while Redis is down: the CRL is still built, recorded as
+    /// ignored, which is what a CRL request needs while Valkey is down: the CRL is still built, recorded as
     /// the delta base and returned. The scheduled refresh and <c>reset-base</c> leave it false: their job is
     /// to repopulate the cache, so a failure must fail them and let the job retry.
     /// </summary>
@@ -86,8 +86,8 @@ public sealed class CrlPublisher(
                 }
             }, cancellationToken);
             if (!current)
-                _logger.LogInformation("CRL {CrlNumber} of {Issuer} was superseded by a newer one before it was recorded; not cached.",
-                    crlNumber, issuer.Issuer.Name);
+                _logger.LogInformation("CRL {CrlNumber} of issuer {IssuerId} was superseded by a newer one before it was recorded; not cached.",
+                    crlNumber, issuer.Issuer.Id.Value);
 
             return new PublishedCrl(crlBytes, crlNumber, thisUpdate);
         }, cancellationToken);

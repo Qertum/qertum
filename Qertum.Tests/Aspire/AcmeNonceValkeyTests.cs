@@ -8,7 +8,7 @@ using StackExchange.Redis;
 namespace Qertum.Tests.Aspire;
 
 [Collection("AspireIntegration")]
-public sealed class AcmeNonceRedisTests(AspireIntegrationFixture fixture)
+public sealed class AcmeNonceValkeyTests(AspireIntegrationFixture fixture)
 {
     [Fact(DisplayName = "IT-ACME-NONCE-001")]
     public async Task TwoInstancesConsumeSharedNonceOnlyOnce()
@@ -16,10 +16,10 @@ public sealed class AcmeNonceRedisTests(AspireIntegrationFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await fixture.App.GetConnectionStringAsync("cache", ct);
         Assert.False(string.IsNullOrWhiteSpace(connectionString));
-        await using var redis = await ConnectionMultiplexer.ConnectAsync(connectionString);
+        await using var valkey = await ConnectionMultiplexer.ConnectAsync(connectionString);
         var fallback = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
-        var first = new AcmeNonceService(fallback, redis);
-        var second = new AcmeNonceService(fallback, redis);
+        var first = new AcmeNonceService(fallback, valkey);
+        var second = new AcmeNonceService(fallback, valkey);
         var nonce = first.GenerateNonce();
 
         var attempts = await Task.WhenAll(Enumerable.Range(0, 32)

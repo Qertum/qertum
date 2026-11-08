@@ -129,6 +129,18 @@ public sealed class BulkExecuteTests
         Assert.Equal(AppPermissions.CertificatesCreate, BulkOperationAccess.PermissionFor(BulkOperationKind.Renew));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Access_AnOperationWithoutAStableOwner_IsAdminOnly(string? subject)
+    {
+        var op = new BulkOperationView { CreatedBySubject = subject, CreatedBy = "alice" };
+
+        Assert.False(BulkOperationAccess.CanSee(op, new BulkActor("another-subject", "alice", false, false)));
+        Assert.False(BulkOperationAccess.CanSee(op, new BulkActor(subject, "alice", false, false)));
+        Assert.True(BulkOperationAccess.CanSee(op, new BulkActor("admin-subject", "root", true, false)));
+    }
+
     [Fact]
     public async Task Execute_WhenNoJobCanBeQueued_PutsTheOperationBackToPreviewed()
     {

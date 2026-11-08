@@ -766,14 +766,15 @@ public static class AcmeEndpointMappings
                 // follows when the request is approved through MarkAsApprovedAsync (the
                 // AcmeAutoApprove path inserts an already-Approved row and so never reaches it).
                 // Scoped to this account so one account cannot attach its renewal to another's
-                // certificate.
+                // certificate. Only an issued certificate is a renewal source: an in-flight request
+                // cannot grant the classical-key exception of the PQC Pilot stage.
                 var accountRef = $"acme:{account.Id}";
                 var supersedes = await db.CertificateRequests
                     .AsNoTracking()
                     .Where(r => r.CommonName == primaryDomain &&
                                 r.RequestedBySubject == accountRef &&
-                                r.Status != CertificateRequestStatus.Rejected &&
-                                r.Status != CertificateRequestStatus.Revoked)
+                                r.Status == CertificateRequestStatus.Issued &&
+                                r.CertificatePem != null && r.CertificatePem != "")
                     .OrderByDescending(r => r.CreatedAtUtc)
                     .Select(r => r.Id)
                     .FirstOrDefaultAsync(ct);

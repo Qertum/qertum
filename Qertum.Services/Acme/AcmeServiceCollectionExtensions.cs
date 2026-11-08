@@ -10,7 +10,7 @@ public static class AcmeServiceCollectionExtensions
 {
     public static IServiceCollection AddAcmeServices(this IServiceCollection services)
     {
-        // Only a fallback. The host registers Redis first (AddQertumDistributedCache), including
+        // Only a fallback. The host registers Valkey first (AddQertumDistributedCache), including
         // the connection multiplexer used to consume nonces atomically across instances.
         if (services.All(d => d.ServiceType != typeof(Microsoft.Extensions.Caching.Distributed.IDistributedCache)))
             services.AddDistributedMemoryCache();

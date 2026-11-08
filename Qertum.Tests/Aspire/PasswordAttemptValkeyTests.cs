@@ -6,7 +6,7 @@ using StackExchange.Redis;
 namespace Qertum.Tests.Aspire;
 
 [Collection("AspireIntegration")]
-public sealed class PasswordAttemptRedisTests(AspireIntegrationFixture fixture)
+public sealed class PasswordAttemptValkeyTests(AspireIntegrationFixture fixture)
 {
     [Fact(DisplayName = "IT-IDENTITY-THROTTLE-001")]
     public async Task TwoInstancesShareOneAttemptBudget()
@@ -14,12 +14,12 @@ public sealed class PasswordAttemptRedisTests(AspireIntegrationFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await fixture.App.GetConnectionStringAsync("cache", ct);
         Assert.False(string.IsNullOrWhiteSpace(connectionString));
-        await using var firstRedis = await ConnectionMultiplexer.ConnectAsync(connectionString);
-        await using var secondRedis = await ConnectionMultiplexer.ConnectAsync(connectionString);
+        await using var firstValkey = await ConnectionMultiplexer.ConnectAsync(connectionString);
+        await using var secondValkey = await ConnectionMultiplexer.ConnectAsync(connectionString);
         using var firstCache = new MemoryCache(new MemoryCacheOptions());
         using var secondCache = new MemoryCache(new MemoryCacheOptions());
-        var first = new PasswordAttemptLimiter(firstCache, TimeProvider.System, firstRedis);
-        var second = new PasswordAttemptLimiter(secondCache, TimeProvider.System, secondRedis);
+        var first = new PasswordAttemptLimiter(firstCache, TimeProvider.System, firstValkey);
+        var second = new PasswordAttemptLimiter(secondCache, TimeProvider.System, secondValkey);
         var identity = Guid.NewGuid().ToString();
 
         var attempts = await Task.WhenAll(Enumerable.Range(0, 32)

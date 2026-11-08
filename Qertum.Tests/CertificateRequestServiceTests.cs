@@ -1800,6 +1800,48 @@ public sealed class CertificateRequestServiceTests
         Assert.Equal(CertificateRequestStatus.Rejected, stored.Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MarkAsPendingRevocationAsync_StaleIssuedSnapshotCannotReplaceWinningRevocation(bool finalize)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var auditLog = new RecordingAuditLogService();
+        await using var testScope = await CreateTestScopeAsync(auditLog);
+        var created = await testScope.Service.CreateAsync(new CertificateRequest
+        {
+            CommonName = "revoke-race.contoso.local",
+            RequestedBy = "alice@contoso.local",
+            Status = CertificateRequestStatus.Issued
+        }, TestActor, ct);
+
+        await using var other = NewDbContext(testScope.Connection);
+        var otherService = new CertificateRequestService(
+            other, auditLog, new NullWebhookService(),
+            new Qertum.Services.Policies.IssuancePolicyService(other, new Qertum.Services.Policies.IssuancePolicyEvaluator()));
+        // Both callers have already read Issued, as the API authorization path does.
+        Assert.Equal(CertificateRequestStatus.Issued, (await otherService.GetByIdAsync(created.Id, ct))!.Status);
+
+        var winner = await testScope.Service.MarkAsPendingRevocationAsync(created.Id, "keyCompromise", "first-actor", ct);
+        Assert.NotNull(winner);
+        Assert.Equal(CertificateRequestStatus.PendingRevocation, winner.Status);
+        AssertNoPendingModification(testScope.DbContext, winner);
+        if (finalize)
+            Assert.NotNull(await testScope.Service.DequeueNextPendingRevocationAsync(ct));
+
+        var loser = await otherService.MarkAsPendingRevocationAsync(created.Id, "cessationOfOperation", "second-actor", ct);
+
+        Assert.Null(loser);
+        await other.SaveChangesAsync(ct);
+        await using var verify = NewDbContext(testScope.Connection);
+        var stored = await verify.CertificateRequests.AsNoTracking().SingleAsync(r => r.Id == created.Id, ct);
+        Assert.Equal(finalize ? CertificateRequestStatus.Revoked : CertificateRequestStatus.PendingRevocation, stored.Status);
+        Assert.Equal("keyCompromise", stored.RevocationReason);
+        Assert.Equal(finalize, stored.RevokedAtUtc is not null);
+        var queued = Assert.Single(auditLog.Entries, e => e.Action == "RevocationQueued");
+        Assert.Equal("first-actor", queued.PerformedBy);
+    }
+
     [Fact]
     public async Task DequeueNextPendingRevocationAsync_DoesNotLeaveTheClaimedRowTracked()
     {

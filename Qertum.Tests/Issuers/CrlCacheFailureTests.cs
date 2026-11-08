@@ -17,7 +17,7 @@ using StackExchange.Redis;
 namespace Qertum.Tests.Issuers;
 
 /// <summary>
-/// The CRL cache lives in Redis, which can be down or slow. With Redis stopped the API used to hang for the
+/// The CRL cache lives in Valkey, which can be down or slow. With Valkey stopped the API used to hang for the
 /// client's timeouts and answer 500, and a revocation whose cache eviction failed was never retried, so the old
 /// CRL could keep being served. These tests fail the cache on purpose.
 /// </summary>
@@ -45,7 +45,7 @@ public sealed class CrlCacheFailureTests
 
     private static FlakyCache NewCache() => new(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())));
 
-    private static readonly Exception RedisDown = new InvalidOperationException("Redis is down");
+    private static readonly Exception ValkeyDown = new InvalidOperationException("Valkey is down");
 
     private static readonly DistributedCacheEntryOptions OneHour = new() { AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1) };
 
@@ -56,7 +56,7 @@ public sealed class CrlCacheFailureTests
     {
         var cache = NewCache();
         await cache.SetAsync("k", [1], OneHour, Ct);
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
 
         Assert.Null(await cache.TryGetAsync("k", NullLogger.Instance, Ct));
         Assert.False(await cache.TrySetAsync("k", [2], OneHour, NullLogger.Instance, Ct));
@@ -93,7 +93,7 @@ public sealed class CrlCacheFailureTests
         await using var host = new IssuerApiHost(services => { services.RemoveAll<IDistributedCache>(); services.AddSingleton<IDistributedCache>(cache); });
         host.Kit.InitializeLegacy();
         var serial = await host.SeedIssuedAsync(issuerId: null, host.Kit.Legacy, revoked: true, Ct);
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
 
         var response = await host.Anonymous().GetAsync("/crl", Ct);
 
@@ -115,7 +115,7 @@ public sealed class CrlCacheFailureTests
         }
         await host.SeedIssuedAsync(issuerId: null, host.Kit.Legacy, revoked: true, Ct);
         Assert.Equal(HttpStatusCode.OK, (await host.Anonymous().GetAsync("/crl", Ct)).StatusCode); // publishes the base while the cache works
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
 
         var response = await host.Anonymous().GetAsync("/crl/delta", Ct);
 
@@ -133,7 +133,7 @@ public sealed class CrlCacheFailureTests
         using var scope = host.Factory.Services.CreateScope();
         var publisher = scope.ServiceProvider.GetRequiredService<CrlPublisher>();
         var issuer = (await host.Registry.GetDefaultAsync(Ct))!;
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => publisher.PublishFullCrlAsync(issuer, Ct));
     }
@@ -147,7 +147,7 @@ public sealed class CrlCacheFailureTests
         using var scope = host.Factory.Services.CreateScope();
         var publisher = scope.ServiceProvider.GetRequiredService<CrlPublisher>();
         var issuer = (await host.Registry.GetDefaultAsync(Ct))!;
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
 
         var published = await publisher.PublishFullCrlAsync(issuer, tolerateCacheFailure: true, Ct);
 
@@ -194,7 +194,7 @@ public sealed class CrlCacheFailureTests
         var registry = kit.NewRegistry();
         var cache = NewCache();
         await cache.SetAsync(CrlCache.Key, [1], Ct);
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
 
         var evicted = await CertificateRequestQueueConsumer.EvictCrlAsync(cache, registry,
             new CertificateRequest { CommonName = "r" }, Ct);
@@ -209,7 +209,7 @@ public sealed class CrlCacheFailureTests
         kit.InitializeLegacy();
         var registry = kit.NewRegistry();
         var cache = NewCache();
-        cache.Failure = RedisDown;
+        cache.Failure = ValkeyDown;
         var queue = new RecordingQueue();
         var signal = new CountingSignal();
 
@@ -260,11 +260,11 @@ public sealed class CrlCacheFailureTests
     // ---- client timeouts --------------------------------------------------------------------------------
 
     [Fact]
-    public void RedisClient_GivesUpQuickly_AndKeepsRetryingInTheBackground()
+    public void ValkeyClient_GivesUpQuickly_AndKeepsRetryingInTheBackground()
     {
         var options = new ConfigurationOptions();
 
-        QertumRedis.ApplyResilience(options);
+        QertumValkey.ApplyResilience(options);
 
         Assert.False(options.AbortOnConnectFail);
         Assert.True(options.ConnectTimeout <= 2000, $"ConnectTimeout {options.ConnectTimeout}");

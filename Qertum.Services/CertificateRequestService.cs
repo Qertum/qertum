@@ -756,10 +756,19 @@ public sealed class CertificateRequestService(
         if (existing is null || existing.Status != CertificateRequestStatus.Issued)
             return null;
 
-        existing.Status = CertificateRequestStatus.PendingRevocation;
-        existing.RevocationReason = reason;
-        existing.UpdatedAtUtc = _clock.GetUtcNow().UtcDateTime;
-        await dbContext.SaveChangesAsync(cancellationToken);
+        // The API may already track an Issued snapshot while another caller queues or finalizes
+        // revocation. Gate the write on durable status so only one caller owns the reason and audit.
+        var rowsAffected = await dbContext.CertificateRequests
+            .Where(r => r.Id == id && r.Status == CertificateRequestStatus.Issued)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(r => r.Status, CertificateRequestStatus.PendingRevocation)
+                .SetProperty(r => r.RevocationReason, reason)
+                .SetProperty(r => r.UpdatedAtUtc, _clock.GetUtcNow().UtcDateTime),
+                cancellationToken);
+
+        if (rowsAffected == 0) return null;
+
+        await RefreshTrackedAsync(id, cancellationToken);
 
         await auditLog.LogAsync("RevocationQueued", performedBy, (Guid)id, existing.CommonName,
             string.IsNullOrWhiteSpace(reason) ? null : $"Reason: {reason}",

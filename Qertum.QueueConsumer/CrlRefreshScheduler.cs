@@ -31,7 +31,7 @@ internal sealed class CrlRefreshScheduler(
         if (!cacheMode.IsShared)
         {
             logger.LogWarning(
-                "Scheduled full-CRL refresh is off: no shared 'cache' connection string. A CRL published here would stay in this process's memory while the new delta base is recorded for every process. Configure Redis to enable it.");
+                "Scheduled full-CRL refresh is off: no shared 'cache' connection string. A CRL published here would stay in this process's memory while the new delta base is recorded for every process. Configure the Valkey cache to enable it.");
             return;
         }
 

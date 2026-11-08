@@ -928,7 +928,25 @@ public sealed class AcmeProtocolTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private async Task<HttpResponseMessage> FinalizeRsaCsrAtStageAsync(PqcStage stage, CancellationToken ct)
+    [Theory]
+    [InlineData(CertificateRequestStatus.Pending, HttpStatusCode.BadRequest)]
+    [InlineData(CertificateRequestStatus.Approved, HttpStatusCode.BadRequest)]
+    [InlineData(CertificateRequestStatus.Processing, HttpStatusCode.BadRequest)]
+    [InlineData(CertificateRequestStatus.Rejected, HttpStatusCode.BadRequest)]
+    [InlineData(CertificateRequestStatus.Revoked, HttpStatusCode.BadRequest)]
+    [InlineData(CertificateRequestStatus.PendingRevocation, HttpStatusCode.BadRequest)]
+    [InlineData(CertificateRequestStatus.Issued, HttpStatusCode.OK)]
+    public async Task Finalize_AtPilot_ClassicalRenewalRequiresAnIssuedPredecessor(
+        CertificateRequestStatus predecessorStatus, HttpStatusCode expected)
+    {
+        using var response = await FinalizeRsaCsrAtStageAsync(PqcStage.Pilot,
+            TestContext.Current.CancellationToken, predecessorStatus);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> FinalizeRsaCsrAtStageAsync(PqcStage stage, CancellationToken ct,
+        CertificateRequestStatus? predecessorStatus = null)
     {
         await using var factory = CreateFactory();
 
@@ -945,6 +963,22 @@ public sealed class AcmeProtocolTests
 
         var accountResp = await client.PostAsync("/acme/new-account", new { termsOfServiceAgreed = true }, ct);
         client.AccountUrl = accountResp.Headers.Location!.ToString();
+
+        if (predecessorStatus is { } status)
+        {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
+            var account = await db.AcmeAccounts.SingleAsync(ct);
+            db.CertificateRequests.Add(new CertificateRequest
+            {
+                CommonName = "pqc-only.local", Type = "WebServer", Status = status,
+                KeyAlgorithm = CertificateKeyAlgorithm.MlDsa65,
+                RequestedBy = $"acme:{account.Id}", RequestedBySubject = $"acme:{account.Id}",
+                CertificatePem = status is CertificateRequestStatus.Issued or CertificateRequestStatus.PendingRevocation
+                    or CertificateRequestStatus.Revoked ? "previously-issued-certificate" : null
+            });
+            await db.SaveChangesAsync(ct);
+        }
 
         var orderResp = await client.PostAsync("/acme/new-order", new
         {

@@ -90,10 +90,15 @@ using (var scope = app.Services.CreateScope())
             keysDirectory, scope.ServiceProvider.GetRequiredService<Qertum.ServiceDefaults.Secrets.ISecretProtector>());
         if (encryptedKeyFiles > 0)
             keyRingLogger.LogInformation("Encrypted {Count} Data Protection key files that an older version kept in plain text.", encryptedKeyFiles);
+        var encryptedCaKeys = CaPrivateKeyAtRest.EncryptPlainKeyFiles(
+            scope.ServiceProvider.GetRequiredService<CaDataOptions>().Directory,
+            scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>());
+        if (encryptedCaKeys > 0)
+            keyRingLogger.LogInformation("Encrypted {Count} CA private key files that an older version kept in plain text.", encryptedCaKeys);
     }
     catch (Exception ex)
     {
-        keyRingLogger.LogCritical(ex, "Could not encrypt the Data Protection key files in {KeysDirectory} with the secret-storage provider.", keysDirectory);
+        keyRingLogger.LogCritical(ex, "Could not encrypt the existing key ring or CA private key files with the secret-storage provider.");
         Environment.Exit(1);
     }
 }

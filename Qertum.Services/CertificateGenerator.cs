@@ -773,7 +773,7 @@ public sealed class CertificateGenerator(
             _caCertificate = QertumKeyCodec.ReadCertificatePem(File.ReadAllText(caCertPath))
                 ?? throw new InvalidOperationException("ca.pem holds no certificate.");
 
-            var keyPem = DecryptCaKeyOrPassThrough(File.ReadAllText(caKeyPath));
+            var keyPem = ReadCaKey(caKeyPath);
             AsymmetricKeyParameter privateKey;
             try
             {
@@ -790,14 +790,11 @@ public sealed class CertificateGenerator(
     }
 
 
-    private string DecryptCaKeyOrPassThrough(string stored)
+    private string ReadCaKey(string path)
     {
-        // Legacy files written before encryption was introduced start with -----BEGIN
-        if (stored.StartsWith("-----BEGIN", StringComparison.Ordinal))
-            return stored;
         try
         {
-            return _keyProtector.Unprotect(stored);
+            return CaPrivateKeyAtRest.Read(path, _keyProtector);
         }
         catch (CryptographicException)
         {

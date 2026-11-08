@@ -18,7 +18,7 @@ public static class Extensions
 {
     /// <summary>
     /// Registers the distributed cache every service shares. When a <c>cache</c> connection string is
-    /// present the cache is Redis, so entries written by one instance are seen by all of them; without
+    /// present the cache is Valkey, so entries written by one instance are seen by all of them; without
     /// one it falls back to an in-memory cache, which is correct only for a single-instance run.
     /// </summary>
     /// <remarks>
@@ -31,7 +31,7 @@ public static class Extensions
     {
         var shared = !string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(connectionName));
         if (shared)
-            builder.AddRedisDistributedCache(connectionName, configureOptions: Qertum.ServiceDefaults.QertumRedis.ApplyResilience);
+            builder.AddRedisDistributedCache(connectionName, configureOptions: Qertum.ServiceDefaults.QertumValkey.ApplyResilience);
         else
             builder.Services.AddDistributedMemoryCache();
         builder.Services.AddSingleton(new DistributedCacheMode(shared));
@@ -175,6 +175,6 @@ public static class Extensions
 
 /// <summary>
 /// Whether <see cref="Extensions.AddQertumDistributedCache{TBuilder}"/> registered a cache shared by
-/// every process (Redis) or one private to this process (memory).
+/// every process (Valkey) or one private to this process (memory).
 /// </summary>
 public sealed record DistributedCacheMode(bool IsShared);

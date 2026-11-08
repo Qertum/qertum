@@ -9,7 +9,7 @@ public interface IAcmeNonceService
     Task<bool> ConsumeAsync(string nonce, CancellationToken ct = default);
 }
 
-public sealed class AcmeNonceService(IDistributedCache cache, IConnectionMultiplexer? redis = null) : IAcmeNonceService
+public sealed class AcmeNonceService(IDistributedCache cache, IConnectionMultiplexer? valkey = null) : IAcmeNonceService
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
     private readonly SemaphoreSlim _memoryConsumeLock = new(1, 1);
@@ -22,9 +22,9 @@ public sealed class AcmeNonceService(IDistributedCache cache, IConnectionMultipl
             System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
             var nonce = JwkConverter.Base64UrlEncode(bytes);
             var key = $"acme:nonce:{nonce}";
-            if (redis is not null)
+            if (valkey is not null)
             {
-                if (!redis.GetDatabase().StringSet(key, "1", Ttl, When.NotExists))
+                if (!valkey.GetDatabase().StringSet(key, "1", Ttl, When.NotExists))
                     continue;
             }
             else
@@ -41,8 +41,8 @@ public sealed class AcmeNonceService(IDistributedCache cache, IConnectionMultipl
     public async Task<bool> ConsumeAsync(string nonce, CancellationToken ct = default)
     {
         var key = $"acme:nonce:{nonce}";
-        if (redis is not null)
-            return await redis.GetDatabase().KeyDeleteAsync(key).WaitAsync(ct);
+        if (valkey is not null)
+            return await valkey.GetDatabase().KeyDeleteAsync(key).WaitAsync(ct);
 
         await _memoryConsumeLock.WaitAsync(ct);
         try

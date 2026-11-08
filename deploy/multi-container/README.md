@@ -34,6 +34,7 @@ and the queue consumer. Configure the TLS proxy below, browse to `https://<QERTU
 | `QERTUM_BIND_ADDRESS` | no | Browser/API host binding; default `127.0.0.1`. Use a TLS proxy for remote access. |
 | `QERTUM_ALLOW_INSECURE_HTTP` | no | Default `false`; explicit `true` permits a deliberately isolated plaintext lab. Requires a reachable bind address and public authority. |
 | `SEED_ADMIN_PASSWORD` | no | First-run admin password |
+| `VALKEY_ADDRESS` | no | Container environment, not set by the compose file: `host:port` of an external Valkey to use instead of the `cache` service (default `cache:6379`). The older name `REDIS_ADDRESS` is still read |
 
 ## Layout
 

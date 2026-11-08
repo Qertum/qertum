@@ -10,6 +10,9 @@
   <ItemGroup>
     <PackageVersion Include="Aspire.Hosting.Valkey" Version="13.6.4" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="13.6.4" />
+    <!-- Client libraries for the Valkey cache: StackExchange.Redis (MIT) speaks the protocol Valkey shares
+         with Redis, and Aspire's client integration is built on it. Kept until Aspire supports Valkey's own
+         .NET client (Valkey GLIDE); the cache server itself is Valkey. -->
     <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="13.6.4" />
   </ItemGroup>
 
@@ -71,6 +74,7 @@
     <PackageVersion Include="DnsClient" Version="1.8.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.19.0" />
+    <!-- Valkey client; see the note on Aspire.StackExchange.Redis.DistributedCaching above. -->
     <PackageVersion Include="StackExchange.Redis" Version="3.4.31" />
     <PackageVersion Include="System.CommandLine" Version="2.0.14" />
   </ItemGroup>

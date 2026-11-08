@@ -8,7 +8,7 @@ builder.AddServiceDefaults();
 
 var connectionString = builder.Configuration.GetConnectionString("CertificateRequests");
 builder.Services.AddCustomCaServices(connectionString, builder.Environment.EnvironmentName);
-// Registered before AddAcmeServices so Redis and its connection multiplexer are available for atomic nonce consumption.
+// Registered before AddAcmeServices so Valkey and its connection multiplexer are available for atomic nonce consumption.
 builder.AddQertumDistributedCache();
 builder.Services.AddAcmeServices();
 // The isolated E2E fixture can exercise HTTP-01 without occupying the host's port 80.

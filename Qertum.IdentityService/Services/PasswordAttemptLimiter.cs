@@ -38,7 +38,7 @@ public interface IPasswordAttemptLimiter
 public sealed class PasswordAttemptLimiter(
     IMemoryCache memoryCache,
     TimeProvider timeProvider,
-    IConnectionMultiplexer? redis = null) : IPasswordAttemptLimiter
+    IConnectionMultiplexer? valkey = null) : IPasswordAttemptLimiter
 {
     public const int MaxAttempts = 5;
 
@@ -50,6 +50,7 @@ public sealed class PasswordAttemptLimiter(
     public static readonly TimeSpan LoginWindow = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan AccountWindow = TimeSpan.FromSeconds(60);
 
+    // Lua runs inside Valkey. `redis.call` is the scripting API name Valkey keeps for compatibility.
     private const string ReserveScript = """
         local count = tonumber(redis.call('GET', KEYS[1]) or '0')
         if count >= tonumber(ARGV[1]) then return 0 end
@@ -77,9 +78,9 @@ public sealed class PasswordAttemptLimiter(
         var limit = Limit(purpose);
         var sliding = purpose is PasswordAttemptPurpose.StepUp or PasswordAttemptPurpose.ChangePassword;
 
-        if (redis is not null)
+        if (valkey is not null)
         {
-            var result = await redis.GetDatabase().ScriptEvaluateAsync(
+            var result = await valkey.GetDatabase().ScriptEvaluateAsync(
                 ReserveScript, [key], [limit, (long)window.TotalMilliseconds, sliding ? 1 : 0])
                 .WaitAsync(cancellationToken);
             return (int)(long)result;
@@ -106,9 +107,9 @@ public sealed class PasswordAttemptLimiter(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(identity);
         var key = Key(purpose, identity);
-        if (redis is not null)
+        if (valkey is not null)
         {
-            await redis.GetDatabase().KeyDeleteAsync(key).WaitAsync(cancellationToken);
+            await valkey.GetDatabase().KeyDeleteAsync(key).WaitAsync(cancellationToken);
             return;
         }
 
@@ -121,9 +122,9 @@ public sealed class PasswordAttemptLimiter(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(identity);
         var key = Key(purpose, identity);
-        if (redis is not null)
+        if (valkey is not null)
         {
-            await redis.GetDatabase().ScriptEvaluateAsync(RefundScript, [key]).WaitAsync(cancellationToken);
+            await valkey.GetDatabase().ScriptEvaluateAsync(RefundScript, [key]).WaitAsync(cancellationToken);
             return;
         }
 

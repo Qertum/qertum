@@ -9,7 +9,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-docker info >/dev/null 2>&1 || { echo "Docker is not running (AppHost needs it for Redis)." >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo "Docker is not running (AppHost needs it for the Valkey cache)." >&2; exit 1; }
 
 find . -type d \( -name "bin" -o -name "obj" \) -exec rm -rf {} +
 dotnet run --project Qertum.AppHost/

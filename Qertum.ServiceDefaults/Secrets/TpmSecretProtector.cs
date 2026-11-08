@@ -72,7 +72,7 @@ public sealed class TpmSecretProtector : ISecretProtector
         if (!File.Exists("/dev/tpmrm0") && !File.Exists("/dev/tpm0"))
             return false;
 
-        return RunTpm2Tool("tpm2_getcap", "properties-fixed") is { ExitCode: 0 };
+        return RunTpm2Tool("tpm2_getcap", ["properties-fixed"]) is { ExitCode: 0 };
     }
 
     /// <summary>
@@ -81,16 +81,15 @@ public sealed class TpmSecretProtector : ISecretProtector
     /// </summary>
     private static void SealNewKey(string blobPath)
     {
-        var keyFile = blobPath + ".key";
+        var key = RandomNumberGenerator.GetBytes(KeySizeBytes);
         var primaryCtx = blobPath + ".primary.ctx";
         var pub = blobPath + ".pub";
         var priv = blobPath + ".priv";
         try
         {
-            // The plain key exists on disk only until tpm2_create has sealed it, and only its owner may read it.
-            KeyFileCreation.WriteOwnerOnly(keyFile, RandomNumberGenerator.GetBytes(KeySizeBytes));
-            Run("tpm2_createprimary", "-C", "o", "-c", primaryCtx);
-            Run("tpm2_create", "-C", primaryCtx, "-i", keyFile, "-u", pub, "-r", priv);
+            // Feed the plaintext key through stdin; only the TPM-sealed output reaches disk.
+            Run("tpm2_createprimary", ["-C", "o", "-c", primaryCtx]);
+            Run("tpm2_create", ["-C", primaryCtx, "-i", "-", "-u", pub, "-r", priv], key);
 
             // The sealed blob on disk is (pub, priv) — neither is the plaintext key. Concatenate
             // with length prefixes so Unseal can split them back apart from one file.
@@ -108,7 +107,8 @@ public sealed class TpmSecretProtector : ISecretProtector
         }
         finally
         {
-            foreach (var file in new[] { keyFile, primaryCtx, pub, priv })
+            CryptographicOperations.ZeroMemory(key);
+            foreach (var file in new[] { primaryCtx, pub, priv })
                 File.Delete(file);
         }
     }
@@ -125,28 +125,32 @@ public sealed class TpmSecretProtector : ISecretProtector
         var priv = Path.GetTempFileName();
         var primaryCtx = Path.GetTempFileName();
         var loadedCtx = Path.GetTempFileName();
-        var outFile = Path.GetTempFileName();
         try
         {
             File.WriteAllBytes(pub, pubBytes);
             File.WriteAllBytes(priv, privBytes);
 
-            Run("tpm2_createprimary", "-C", "o", "-c", primaryCtx);
-            Run("tpm2_load", "-C", primaryCtx, "-u", pub, "-r", priv, "-c", loadedCtx);
-            Run("tpm2_unseal", "-c", loadedCtx, "-o", outFile);
-
-            return File.ReadAllBytes(outFile);
+            Run("tpm2_createprimary", ["-C", "o", "-c", primaryCtx]);
+            Run("tpm2_load", ["-C", primaryCtx, "-u", pub, "-r", priv, "-c", loadedCtx]);
+            // No output file: the root wrapping key must travel through a pipe directly into memory.
+            var key = Run("tpm2_unseal", ["-c", loadedCtx]);
+            if (key.Length != KeySizeBytes)
+            {
+                CryptographicOperations.ZeroMemory(key);
+                throw new InvalidOperationException("The TPM returned an invalid wrapping key length.");
+            }
+            return key;
         }
         finally
         {
-            foreach (var f in new[] { pub, priv, primaryCtx, loadedCtx, outFile })
+            foreach (var f in new[] { pub, priv, primaryCtx, loadedCtx })
                 File.Delete(f);
         }
     }
 
-    private static void Run(string tool, params string[] args)
+    private static byte[] Run(string tool, string[] args, byte[]? input = null)
     {
-        var result = RunTpm2Tool(tool, args)
+        var result = RunTpm2Tool(tool, args, input)
             ?? throw new InvalidOperationException($"Failed to start '{tool}'. Is tpm2-tools installed?");
 
         if (result.ExitCode != 0)
@@ -154,11 +158,12 @@ public sealed class TpmSecretProtector : ISecretProtector
             throw new InvalidOperationException(
                 $"'{tool} {string.Join(' ', args)}' exited with code {result.ExitCode}: {result.StdErr}");
         }
+        return result.StdOut;
     }
 
-    private sealed record ToolResult(int ExitCode, string StdErr);
+    private sealed record ToolResult(int ExitCode, string StdErr, byte[] StdOut);
 
-    private static ToolResult? RunTpm2Tool(string tool, params string[] args)
+    private static ToolResult? RunTpm2Tool(string tool, string[] args, byte[]? input = null)
     {
         try
         {
@@ -167,13 +172,23 @@ public sealed class TpmSecretProtector : ISecretProtector
             {
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
+                RedirectStandardInput = input is not null,
                 UseShellExecute = false
             };
             using var process = new Process { StartInfo = startInfo };
             process.Start();
-            var stderr = process.StandardError.ReadToEnd();
+            // Drain both pipes so a tool cannot block on a full stderr or stdout buffer. Read stdout
+            // as bytes: the unsealed AES key is binary, not text in the process's console encoding.
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (input is not null)
+            {
+                process.StandardInput.BaseStream.Write(input);
+                process.StandardInput.Close();
+            }
+            using var output = new MemoryStream();
+            process.StandardOutput.BaseStream.CopyTo(output);
             process.WaitForExit();
-            return new ToolResult(process.ExitCode, stderr);
+            return new ToolResult(process.ExitCode, stderr.GetAwaiter().GetResult(), output.ToArray());
         }
         catch (System.ComponentModel.Win32Exception)
         {
