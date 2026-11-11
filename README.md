@@ -1,12 +1,17 @@
 # Qertum
 
+[![Release](https://img.shields.io/github/v/release/Qertum/qertum?include_prereleases&sort=semver)](https://github.com/Qertum/qertum/releases)
+[![Licence: MIT](https://img.shields.io/github/license/Qertum/qertum)](LICENSE)
+[![CodeQL](https://github.com/Qertum/qertum/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Qertum/qertum/actions/workflows/github-code-scanning/codeql)
+[![Docker pulls](https://img.shields.io/docker/pulls/qertum/qertum)](https://hub.docker.com/r/qertum/qertum)
+
 A self-hosted certificate authority with post-quantum support. Issue, track, renew and revoke X.509
 certificates through a web UI, a REST API, a command line, or standard ACME and EST clients. Storage is
 SQLite: no external database, message broker or cloud service is needed.
 
 ![The Qertum dashboard: the request pipeline, certificate validity and the latest certificates](docs/images/dashboard.png)
 
-> **Release candidate (1.0.0-rc7).** Open for testing: pin an exact image tag and do not use it in production yet. The [support and compatibility policy](SUPPORT.md) takes effect with 1.0.0.
+> **Stable release.** Pin an exact image tag, take a backup and read the release notes before you upgrade. The [support and compatibility policy](SUPPORT.md) says what a version number promises and which releases get security fixes.
 
 ## Quick start
 
@@ -17,7 +22,7 @@ docker run -d --name qertum \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 -p 127.0.0.1:8082:8082 -p 8083:8083 \
   -v qertum-data:/data \
   --restart unless-stopped \
-  qertum/qertum:1.0.0-rc7
+  qertum/qertum:1.0.0
 ```
 
 Open `http://localhost:8080` on the same machine, sign in as `admin` and follow the onboarding to create or
@@ -63,7 +68,7 @@ Two multi-architecture images (linux/amd64 and linux/arm64), identical on three 
 
 ## Architecture
 
-![Qertum 1.0.0-rc7 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)
+![Qertum 1.0.0 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)
 
 The diagram shows the complete architecture for this release. See
 [Architecture](https://github.com/Qertum/qertum/wiki/Architecture) for service roles, deployment choices and limits.

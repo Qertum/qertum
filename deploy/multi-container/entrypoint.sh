@@ -116,7 +116,7 @@ fi
 export ASPNETCORE_ENVIRONMENT="${ASPNETCORE_ENVIRONMENT:-Production}"
 export ConnectionStrings__CertificateRequests="Data Source=${DATA_DIR}/certificate-requests.db"
 # Shared Valkey cache (host:port). VALKEY_ADDRESS overrides the compose service; REDIS_ADDRESS is the
-# name used before 1.0.0-rc8 and is still read so existing overrides keep working.
+# name used before 1.0.0 and is still read so existing overrides keep working.
 export ConnectionStrings__cache="${VALKEY_ADDRESS:-${REDIS_ADDRESS:-cache:6379}}"
 export IdentityService__DataPath="${IDENTITY_DATA_DIR}"
 export ConnectionStrings__Identity="Data Source=${IDENTITY_DATA_DIR}/identity.db"

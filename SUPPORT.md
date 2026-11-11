@@ -72,6 +72,7 @@ There is no support period in years. How we handle a vulnerability, and why the 
 
 ## Getting help
 
-- **Questions and bugs**: open an issue on the GitHub repository. Include the image tag, the deployment shape (single container, multi container or source), and the output of `qca doctor` if you can.
+- **Questions**: ask in the [Q&A category of GitHub Discussions](https://github.com/Qertum/qertum/discussions/categories/q-a).
+- **Bugs**: open an issue on the GitHub repository with the bug report form. Include the image tag, the deployment shape (single container, multi container or source), and the output of `qca doctor` if you can.
 - **Vulnerabilities**: email **security@qertum.com**, not a public issue.
 - Help is given on a best-effort basis by the maintainers. There is no service-level agreement, no paid support and none planned for now; if that changes, this page will say so.

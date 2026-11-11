@@ -25,7 +25,8 @@ public sealed class CertificateRequestService(
     IPqcStageService? pqcStage = null,
     TimeProvider? timeProvider = null,
     // Takes an issuer out of service when its own certificate is revoked. Optional like the registry above.
-    Issuers.IssuerRevocationService? issuerRevocation = null) : ICertificateRequestService
+    Issuers.IssuerRevocationService? issuerRevocation = null,
+    ICertificateRevocationQueue? revocationQueue = null) : ICertificateRequestService
 {
     // Optional like the generator: tests that construct this directly keep compiling, and get the
     // same stage rules a host would.
@@ -533,15 +534,20 @@ public sealed class CertificateRequestService(
         await webhookService.EnqueueEventAsync(
             RequestEvent(WellKnownWebhookEvents.Approved, existing, performedBy), cancellationToken);
 
-        if (!existing.RenewedFromId.HasValue)
-            return existing;
-
-        // Not for a root: revoking it would retire everything it signed. Signing the renewal retires it instead
-        // (IssuanceSigner), and its certificates stay checkable.
-        if (settings.AutoRevokeOnRenewal && existing.Type != WellKnownCertificateTypes.RootCa)
-            await MarkAsPendingRevocationAsync(existing.RenewedFromId.Value, "superseded", performedBy, cancellationToken);
+        await RevokeSupersededCertificateAsync(existing, settings, performedBy, cancellationToken);
 
         return existing;
+    }
+
+    private async Task RevokeSupersededCertificateAsync(CertificateRequest renewal, CaSettings settings,
+        string performedBy, CancellationToken cancellationToken)
+    {
+        // Not for a root: revoking it would retire everything it signed. Signing the renewal retires it instead
+        // (IssuanceSigner), and its certificates stay checkable.
+        if (settings.AutoRevokeOnRenewal && renewal.Type != WellKnownCertificateTypes.RootCa &&
+            renewal.RenewedFromId is { } originalId &&
+            await MarkAsPendingRevocationAsync(originalId, "superseded", performedBy, cancellationToken) is not null)
+            revocationQueue?.TrySignal();
     }
 
     public Task<CertificateRequest?> MarkAsRejectedAsync(CertificateRequestId id, string performedBy, CancellationToken cancellationToken = default)
@@ -663,8 +669,11 @@ public sealed class CertificateRequestService(
             RequesterRoleAuditDetail(policyDecision), cancellationToken);
         // ACME/EST auto-approval inserts the row already Approved; without this line no Approved entry exists for it.
         if (entry.Status == CertificateRequestStatus.Approved)
+        {
             await auditLog.LogAsync("Approved", performedBy, (Guid)entry.Id, entry.CommonName,
                 ApprovalAuditDetail.ForAutoApproval(autoApprovalSetting ?? "auto-approval", policyDecision), cancellationToken);
+            await RevokeSupersededCertificateAsync(entry, settings, performedBy, cancellationToken);
+        }
         await webhookService.EnqueueEventAsync(
             RequestEvent(WellKnownWebhookEvents.Created, entry, performedBy), cancellationToken);
 

@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Qertum does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem goes to security@qertum.com, not to a public issue. See the [security policy](https://github.com/Qertum/qertum/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag, or the output of `qca --version`.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Single container
+        - Multi container
+        - From source
+        - Only the qca command line
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        The output of `qca doctor`, and any error with its correlation id (`X-Correlation-Id`, or `traceId` in an API error).
+        Remove host names, addresses and anything secret first. Never paste a private key or a token.
+      render: shell
+  - type: checkboxes
+    id: not-security
+    attributes:
+      label: Not a vulnerability
+      options:
+        - label: This report does not describe a security vulnerability.
+          required: true

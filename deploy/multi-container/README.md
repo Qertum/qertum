@@ -48,7 +48,7 @@ and the queue consumer. Configure the TLS proxy below, browse to `https://<QERTU
   when needed. Web sessions from earlier deployments need a fresh sign-in once; new web keys persist.
 - API, ACME, EST and the queue consumer mount the volume but see `/data/identity` and `/data/web` as
   empty in-memory directories, so a compromised CA host cannot read the identity provider's users,
-  signing keys and secret storage or the web key ring (from 1.0.0-rc8). API and the queue consumer get
+  signing keys and secret storage or the web key ring (from 1.0.0). API and the queue consumer get
   `identity/audit-logs` back read-only for audit checkpoints. The CA hosts still share the SQLite
   database and CA keys, as this deployment requires.
 - The disk layout remains compatible with single-container backups. The `qertum-data-init` container
@@ -128,7 +128,7 @@ TPM_DEVICE=/dev/tpmrm0 TPM_GROUP=105 docker compose \
   --env-file deploy/multi-container/.env up -d
 ```
 
-Run once on real hardware, 2026-10-20: one x86_64 TPM 2.0 (`/dev/tpmrm0`), Ubuntu 26.04, Docker 29 (see "Manual verification"). The single-container image was run on the same machine on 2026-10-23 (see its README). Other TPMs, firmware TPMs, arm64 and a cleared or replaced TPM have not been tried.
+Run once on real hardware, 2026-10-20: one x86_64 firmware TPM 2.0 (Microsoft Pluton, AMD Ryzen AI Max+ 395) (`/dev/tpmrm0`), Ubuntu 26.04, Docker 29 (see "Manual verification"). The single-container image was run on the same machine on 2026-10-23 (see its README). Discrete TPM chips, other firmware TPMs, arm64 and a cleared or replaced TPM have not been tried.
 
 ## Backup and restore
 
@@ -176,8 +176,17 @@ TPM override, run 2026-10-20 on one x86_64 TPM 2.0 (Ubuntu 26.04 host, Docker 29
 - A CA onboarded on the file key, then `POST /v1/secret-storage/migrate` to `LocalTpm` and a restart of every container, plus `IdentityService__SecretStorageProvider=LocalTpm` for identity: both write `secret-storage/tpm-sealed.blob`. The certificate issued before the migration still yields its private key, a new one is issued, the CRL is served.
 - `backup.sh` then `restore-test.sh` exits 2 ("could not test": the archive matches its manifest but the data cannot be opened without the TPM). `Qertum.RestoreCheck` on a copy of `/data` with the device and group passed passes all four checks, and without the device cannot open it. `restore-test.sh` passes no device, so it cannot test a TPM-sealed backup.
 - 2026-10-23, same machine, single-container image `alpha-02` with `--device /dev/tpmrm0 --group-add <group>`: `tpmAvailable: true` as non-root; a CA on the file key, migrate to `LocalTpm`, restart (keys issued before and after migration downloadable, CRL served), migrate back to `LocalFileKey`, restart (still readable, a new certificate issued; `tpm-sealed.blob` stays, as documented). Data left on `LocalTpm` and started without the device exits with `'tpm2_createprimary ...' ... Failed to open specified TCTI device file /dev/tpmrm0`; started again with the device it recovers. Data on the file key starts without a device.
-- Not run: a cleared or replaced TPM, other hardware, the `.ps1` wrappers, and an
+- Not run on physical hardware: a cleared or replaced TPM, other hardware, the `.ps1` wrappers, and an
   EST `/simplereenroll` with a client certificate.
+
+Rechecked on 2026-11-09 with a source build, the official compose files and TPM override on the
+same x86_64 machine. All six service processes ran as UID 1654 with the TPM group. The CA and
+identity provider migrated from file keys to TPM storage; two whole-stack restarts preserved
+the existing three certificate keys and a fourth issued under TPM protection. Both stores then
+migrated back to file keys. A whole-stack restart without the TPM override became healthy and
+all four keys remained readable. This check covered startup, token issuance, signing and key
+recovery, not browser sign-in or EST enrollment. Separate disposable software-TPM clear and
+replacement checks refused the original sealed blob; the physical TPM was left intact.
 
 Security scan, run 2026-10-29 (Docker Desktop on macOS, arm64, image built from source, ports 9080–9084, an ECDSA P-256 root onboarded through the API, one EST username and password):
 

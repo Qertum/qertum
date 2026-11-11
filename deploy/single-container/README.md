@@ -267,9 +267,10 @@ stored certificate keys, ACME MAC keys and webhook secrets) and the IdentityServ
 certificates with locally generated file keys under `/data`. With a TPM 2.0 chip on the host, those keys can be sealed to
 the TPM instead, so a copy of `/data` alone no longer decrypts anything.
 
-**Understand the trade-off first.** A TPM-sealed key never leaves the TPM that sealed it. A
-backup restored onto other hardware — a replacement server, a new motherboard, a cleared TPM —
-cannot decrypt the CA key. Before moving hosts, migrate back to the local file key (see [Moving to other hardware, and losing the TPM](#moving-to-other-hardware-and-losing-the-tpm)).
+**Understand the trade-off first.** The TPM seals a wrapping key that Qertum unseals into process
+memory; encryption and CA signing still run in software. The sealed blob needs the original TPM,
+so a backup restored onto other hardware — a replacement server, a new motherboard, a cleared
+TPM — cannot decrypt the CA key. Before moving hosts, migrate back to the local file key (see [Moving to other hardware, and losing the TPM](#moving-to-other-hardware-and-losing-the-tpm)).
 
 1. Pass the device through (`--device /dev/tpmrm0`, or `devices:` in compose), and since the
    services run as the unprivileged `app` user, add the device's group so it can open it
@@ -284,8 +285,10 @@ cannot decrypt the CA key. Before moving hosts, migrate back to the local file k
 ### Moving to other hardware, and losing the TPM
 
 TPM-backed storage trades portability for protection: the wrapping key is sealed under the TPM's own
-storage hierarchy, so it unseals only on that TPM. There is **no export**: Qertum has no way to write
-the CA private key out, and a copy of `/data` alone no longer decrypts it. Read this before you turn
+storage hierarchy, so the sealed blob unseals only on that TPM. A copy of `/data` alone no longer
+decrypts it. Administrator-only issuer key export is a separate operation: an export made before
+TPM loss preserves that issuer key, but not the Data Protection key ring, stored leaf keys or
+identity-provider keys. It cannot restore the protected installation. Read this before you turn
 the option on, and again before you change the hardware.
 
 **What the key protects.** The Data Protection key ring, which encrypts the CA private key, stored
@@ -340,7 +343,15 @@ recovered. The ways forward, best first:
   out; users, clients and roles are untouched.
 
 **Rehearse it before you rely on it.** Do step 2 and step 3 on a spare instance, then restore its new
-backup somewhere else. Moving onto the TPM (the section above) was run on one x86_64 TPM 2.0 with the multi-container image on 2026-10-20 (see its README), and on 2026-10-23 with this single-container image (`alpha-02`, same machine): migrating to the TPM, restarting, and migrating back to the local file key all worked, and certificate keys issued before, during and after stayed readable. Starting the TPM-sealed data without the device failed with the `tpm2_*` error under Troubleshooting, and passing the device again recovered it. A cleared or replaced TPM was not run.
+backup somewhere else. A source build tested on one x86_64 firmware TPM 2.0 (Microsoft Pluton, AMD Ryzen AI Max+ 395) on 2026-11-09 ran all service
+processes as UID 1654 with the device's supplementary group. The CA and identity provider migrated
+from file keys to TPM storage and back, with restarts; certificate keys issued before, during and
+after remained readable. Removing the device while using TPM storage failed; reattaching it
+recovered access. After migrating both stores back to file keys, the stack started without a TPM
+and all three certificate keys remained readable. The offline restore check passed all four
+checks without a device. Separate disposable software-TPM tests verified that clearing or replacing
+the TPM state prevents the original sealed blob from loading. The physical TPM was not cleared or
+replaced; discrete TPM chips, other firmware TPMs and arm64 remain untested.
 
 ## Backup & restore
 
@@ -473,5 +484,5 @@ Optional and off by default: an administrator switches it on in Settings → Iss
 ## Image tags
 
 `docker-compose.yml` reads the registry from `QERTUM_REGISTRY` and the tag from `QERTUM_IMAGE_TAG`
-(default `latest`). Pin an exact tag, for example `QERTUM_IMAGE_TAG=1.0.0-rc7`, so you decide when to
+(default `latest`). Pin an exact tag, for example `QERTUM_IMAGE_TAG=1.0.0`, so you decide when to
 upgrade and can roll back; for Docker Hub set `QERTUM_REGISTRY=docker.io/qertum`.

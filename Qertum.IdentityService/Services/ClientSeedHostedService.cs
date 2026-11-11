@@ -53,7 +53,7 @@ public sealed class ClientSeedHostedService(
                 ConsentType = client.ConsentType
             };
 
-            // clients.json written before 1.0.0-rc8 carries the web UI's localhost development addresses on every
+            // clients.json written before 1.0.0 carries the web UI's localhost development addresses on every
             // installation. Outside Development they are never registered, whatever the file says.
             var dropDevelopmentUris = client.ClientId == "qertum-web" && environment?.IsDevelopment() != true;
             foreach (var uri in client.RedirectUris)

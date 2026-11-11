@@ -199,7 +199,7 @@ public sealed partial class KeycloakFixture : IAsyncDisposable
                 new
                 {
                     username, enabled = true, email = $"{username}@example.test", emailVerified = true, firstName = "Test", lastName = "User",
-                    realmRoles = new[] { "admin" },
+                    realmRoles = new[] { "admin", "offline_access" },
                     credentials = new object[]
                     {
                         new { type = "password", value = Password, temporary = false },

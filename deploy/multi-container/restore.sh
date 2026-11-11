@@ -15,7 +15,7 @@ OTHERS="qertum-apiservice qertum-identityservice qertum-webfrontend qertum-acmes
 
 stopped=""
 restart_others() {
-  # Re-run the initializer on the restored volume: an archive from before 1.0.0-rc8 has no
+  # Re-run the initializer on the restored volume: an archive from before 1.0.0 has no
   # identity/audit-logs, which API and the queue consumer mount read-only and cannot start without.
   if [ -n "${stopped}" ]; then
     docker start -a "${VOLUME_CONTAINER}" >/dev/null || echo "warning: qertum-data-init failed; run docker compose up -d" >&2

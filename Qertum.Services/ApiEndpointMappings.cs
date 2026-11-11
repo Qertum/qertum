@@ -332,7 +332,7 @@ public static class ApiEndpointMappings
             }
         }).RequireAuthorization(AppPermissions.CertificatesManage);
 
-        certificateRequests.MapPost("/{id:guid}/approve", async (Guid id, ApproveCertificateRequestRequest? body, CertificateRequestApiService service, ICertificateApprovalQueue approvalQueue, ICertificateRevocationQueue revocationQueue, IIssuerRegistry issuers, HttpContext httpContext, IIdentityClaimsMapper claimsMapper, Policies.ICallerContextResolver callerResolver, CancellationToken cancellationToken) =>
+        certificateRequests.MapPost("/{id:guid}/approve", async (Guid id, ApproveCertificateRequestRequest? body, CertificateRequestApiService service, ICertificateApprovalQueue approvalQueue, IIssuerRegistry issuers, HttpContext httpContext, IIdentityClaimsMapper claimsMapper, Policies.ICallerContextResolver callerResolver, CancellationToken cancellationToken) =>
         {
             var reqId = new CertificateRequestId(id);
             var performedBy = claimsMapper.GetName(httpContext.User);
@@ -351,9 +351,6 @@ public static class ApiEndpointMappings
             if (result is null) return ApiProblem.NotFound();
 
             approvalQueue.TrySignal();
-            // If AutoRevokeOnRenewal queued a revocation, wake the worker for that too
-            if (result.RenewedFromId.HasValue)
-                revocationQueue.TrySignal();
 
             ProgressHints.Apply(httpContext.Response, result.Status);
             return Results.Ok(result);

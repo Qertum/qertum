@@ -592,7 +592,7 @@ public sealed class IdentityServiceTests
                 ClientId = "qertum-web",
                 ClientType = OpenIddictConstants.ClientTypes.Public,
                 DisplayName = "Qertum Web",
-                // clients.json of every installation seeded before 1.0.0-rc8 also lists the localhost dev addresses.
+                // clients.json of every installation seeded before 1.0.0 also lists the localhost dev addresses.
                 RedirectUris = ["https://configured.example/signin-oidc", .. JsonClientStore.DevelopmentRedirectUris],
                 Permissions = { OpenIddictConstants.Permissions.Endpoints.Token }
             }

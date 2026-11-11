@@ -1,0 +1,23 @@
+@implements IDisposable
+@inject Auth.IStepUpNotifier StepUp
+@inject TimeProvider Clock
+@inject NavigationManager Nav
+
+@code {
+    protected override void OnInitialized() => StepUp.Required += OnStepUpRequired;
+
+    // The API demanded a recent second-factor sign-in. Leave the circuit for one re-authentication and come back to this page.
+    // Queued, not inline: this runs inside the API call's stack, where a page's catch block could swallow a NavigationException.
+    private void OnStepUpRequired(StepUpChallenge challenge)
+    {
+        // Just back from a step-up and still refused: the identity provider cannot satisfy it (no second factor configured, or its
+        // claims are wrong). Stay on the page so the API's own explanation is shown, instead of bouncing the user again.
+        if (Auth.StepUpRedirect.CameBackRecently(Nav.Uri, Clock.GetUtcNow()))
+            return;
+
+        _ = InvokeAsync(() => Nav.NavigateTo(
+            Auth.StepUpRedirect.BuildUrl("/" + Nav.ToBaseRelativePath(Nav.Uri), challenge), forceLoad: true));
+    }
+
+    public void Dispose() => StepUp.Required -= OnStepUpRequired;
+}

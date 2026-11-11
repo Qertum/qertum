@@ -2,10 +2,10 @@
 @implements IDisposable
 @inject Auth.IdentityAuthority Identity
 @inject Auth.CircuitTokenAccessor TokenCapture
-@inject Auth.IStepUpNotifier StepUp
-@inject TimeProvider Clock
 @inject NavigationManager Nav
 @inject CertificateRequestsApiClient ApiClient
+
+<StepUpReauthentication />
 
 <div class="page">
     <div class="sidebar">
@@ -140,8 +140,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        StepUp.Required += OnStepUpRequired;
-
         // This runs during the SSR prerender phase (where HttpContext IS available and tokens
         // CAN be read). If the CA is not configured and the user is an admin, NavigateTo throws
         // NavigationException which Blazor converts to an HTTP 302 — so the redirect happens
@@ -254,22 +252,8 @@
         return string.Concat(parts[0][..1], parts[1][..1]).ToUpperInvariant();
     }
 
-    // The API demanded a recent second-factor sign-in. Leave the circuit for one re-authentication and come back to this page.
-    // Queued, not inline: this runs inside the API call's stack, where a page's catch block could swallow a NavigationException.
-    private void OnStepUpRequired(StepUpChallenge challenge)
-    {
-        // Just back from a step-up and still refused: the identity provider cannot satisfy it (no second factor configured, or its
-        // claims are wrong). Stay on the page so the API's own explanation is shown, instead of bouncing the user again.
-        if (Auth.StepUpRedirect.CameBackRecently(Nav.Uri, Clock.GetUtcNow()))
-            return;
-
-        _ = InvokeAsync(() => Nav.NavigateTo(
-            Auth.StepUpRedirect.BuildUrl("/" + Nav.ToBaseRelativePath(Nav.Uri), challenge), forceLoad: true));
-    }
-
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
-        StepUp.Required -= OnStepUpRequired;
     }
 }

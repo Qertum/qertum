@@ -31,7 +31,7 @@ When the vulnerability is in a component Qertum ships (the base image, Valkey, a
 
 ## Supported versions
 
-Qertum is at the release-candidate stage. Security fixes, when we make them, go into the **latest release** only, published as a new image tag. Pin an exact tag, read the release notes when you upgrade, and take a backup first (see the Upgrading page in the wiki). From 1.0.0 the [support and compatibility policy](SUPPORT.md) says which releases we aim to fix. Neither is a guarantee.
+The [support and compatibility policy](SUPPORT.md) says which releases we aim to fix; it is not a guarantee. Fixes are published as a new image tag. Pin an exact tag, read the release notes when you upgrade, and take a backup first (see the Upgrading page in the wiki). Release candidates and alpha releases before 1.0.0 get no fixes: upgrade to the latest release.
 
 ## What counts
 

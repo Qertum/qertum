@@ -21,13 +21,13 @@ Where each part ships:
 1. .NET packages
 ====================================================================================================
 
-Aspire.StackExchange.Redis 13.6.4
+Aspire.StackExchange.Redis 13.6.5
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://github.com/microsoft/aspire
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Aspire.StackExchange.Redis.DistributedCaching 13.6.4
+Aspire.StackExchange.Redis.DistributedCaching 13.6.5
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://github.com/microsoft/aspire
@@ -57,19 +57,19 @@ FluentValidation 12.2.0
   https://fluentvalidation.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.AspNetCore.Authentication.JwtBearer 10.0.14
+Microsoft.AspNetCore.Authentication.JwtBearer 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://asp.net/
   In: AcmeService, ApiService, Cli, EstService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.14
+Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://asp.net/
   In: Web
 
-Microsoft.AspNetCore.OpenApi 10.0.14
+Microsoft.AspNetCore.OpenApi 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://asp.net/
@@ -81,37 +81,37 @@ Microsoft.Bcl.Cryptography 10.0.2
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.Data.Sqlite.Core 10.0.14
+Microsoft.Data.Sqlite.Core 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://docs.microsoft.com/dotnet/standard/data/sqlite/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.EntityFrameworkCore 10.0.14
+Microsoft.EntityFrameworkCore 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://docs.microsoft.com/ef/core/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.EntityFrameworkCore.Abstractions 10.0.14
+Microsoft.EntityFrameworkCore.Abstractions 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://docs.microsoft.com/ef/core/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.EntityFrameworkCore.Relational 10.0.14
+Microsoft.EntityFrameworkCore.Relational 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://docs.microsoft.com/ef/core/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.EntityFrameworkCore.Sqlite 10.0.14
+Microsoft.EntityFrameworkCore.Sqlite 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://docs.microsoft.com/ef/core/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.EntityFrameworkCore.Sqlite.Core 10.0.14
+Microsoft.EntityFrameworkCore.Sqlite.Core 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://docs.microsoft.com/ef/core/
@@ -123,19 +123,7 @@ Microsoft.Extensions.AmbientMetadata.Application 10.11.0
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.Extensions.Caching.Abstractions 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Caching.Memory 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Caching.StackExchangeRedis 10.0.12
+Microsoft.Extensions.Caching.StackExchangeRedis 10.0.14
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://asp.net/
@@ -147,107 +135,23 @@ Microsoft.Extensions.Compliance.Abstractions 10.11.0
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.Extensions.Configuration 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Configuration.Abstractions 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Configuration.Binder 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.12
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.DependencyInjection 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.DependencyInjection.Abstractions 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
 Microsoft.Extensions.DependencyInjection.AutoActivation 10.11.0
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.Extensions.DependencyModel 10.0.14
+Microsoft.Extensions.DependencyModel 10.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
-
-Microsoft.Extensions.Diagnostics 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Diagnostics.Abstractions 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
 
 Microsoft.Extensions.Diagnostics.ExceptionSummarization 10.11.0
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
-
-Microsoft.Extensions.Diagnostics.HealthChecks 10.0.12
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://asp.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions 10.0.12
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://asp.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Features 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://asp.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.FileProviders.Abstractions 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Hosting.Abstractions 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Http 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
 
 Microsoft.Extensions.Http.Diagnostics 10.11.0
   Licence: MIT
@@ -266,48 +170,6 @@ Microsoft.Extensions.Http.Resilience 10.11.0
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
-
-Microsoft.Extensions.Logging 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Logging.Abstractions 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Logging.Configuration 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.ObjectPool 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://asp.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Options 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Options.ConfigurationExtensions 10.0.13
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
-
-Microsoft.Extensions.Primitives 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Cli, QueueConsumer, RestoreCheck
 
 Microsoft.Extensions.Resilience 10.11.0
   Licence: MIT
@@ -381,7 +243,7 @@ Microsoft.IdentityModel.Tokens 8.23.0
   https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Microsoft.OpenApi 2.12.2
+Microsoft.OpenApi 2.13.0
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://github.com/Microsoft/OpenAPI.NET
@@ -591,7 +453,7 @@ RESPite 3.4.31
   https://seredis.dev/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-Scalar.AspNetCore 2.19.0
+Scalar.AspNetCore 2.20.0
   Licence: MIT
   Copyright (c) Scalar
   https://scalar.com/
@@ -671,7 +533,7 @@ StackExchange.Redis 3.4.31
   https://seredis.dev/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
-System.CommandLine 2.0.14
+System.CommandLine 2.0.15
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://github.com/dotnet/command-line-api
@@ -683,17 +545,11 @@ System.IdentityModel.Tokens.Jwt 8.19.2
   https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
   In: AcmeService, ApiService, Cli, EstService, QueueConsumer, RestoreCheck, Web
 
-System.IO.Hashing 10.0.13
+System.IO.Hashing 10.0.14
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
-
-System.Security.Cryptography.Pkcs 10.0.14
-  Licence: MIT
-  © Microsoft Corporation. All rights reserved.
-  https://dot.net/
-  In: Web
 
 
 
@@ -3449,7 +3305,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- Shipped with Aspire.StackExchange.Redis 13.6.4, Aspire.StackExchange.Redis.DistributedCaching 13.6.4
+--- Shipped with Aspire.StackExchange.Redis 13.6.5, Aspire.StackExchange.Redis.DistributedCaching 13.6.5
 
 Aspire uses third-party libraries or other resources that may be
 distributed under licenses different than the Aspire software.
@@ -3816,7 +3672,7 @@ Copyright (c) Xabaril Contributors
    See the License for the specific language governing permissions and
    limitations under the License.
 
---- Shipped with Microsoft.AspNetCore.Authentication.JwtBearer 10.0.14, Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.14, Microsoft.AspNetCore.OpenApi 10.0.14, Microsoft.Extensions.Caching.StackExchangeRedis 10.0.12, Microsoft.Extensions.Diagnostics.HealthChecks 10.0.12, Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions 10.0.12, Microsoft.Extensions.Features 10.0.13, Microsoft.Extensions.Http.Polly 10.0.14, Microsoft.Extensions.ObjectPool 10.0.13
+--- Shipped with Microsoft.AspNetCore.Authentication.JwtBearer 10.0.15, Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.15, Microsoft.AspNetCore.OpenApi 10.0.15, Microsoft.Extensions.Caching.StackExchangeRedis 10.0.14, Microsoft.Extensions.Http.Polly 10.0.14
 
 .NET Core uses third-party libraries or other resources that may be
 distributed under licenses different than the .NET Core software.
@@ -4929,7 +4785,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
---- Shipped with Microsoft.Bcl.Cryptography 10.0.2, Microsoft.Extensions.Caching.Abstractions 10.0.14, Microsoft.Extensions.Caching.Memory 10.0.14, Microsoft.Extensions.Configuration 10.0.13, Microsoft.Extensions.Configuration.Abstractions 10.0.14, Microsoft.Extensions.Configuration.Binder 10.0.13, Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.12, Microsoft.Extensions.DependencyInjection 10.0.14, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.14, Microsoft.Extensions.DependencyModel 10.0.14, Microsoft.Extensions.Diagnostics 10.0.13, Microsoft.Extensions.Diagnostics.Abstractions 10.0.13, Microsoft.Extensions.FileProviders.Abstractions 10.0.13, Microsoft.Extensions.Hosting.Abstractions 10.0.13, Microsoft.Extensions.Http 10.0.13, Microsoft.Extensions.Logging 10.0.14, Microsoft.Extensions.Logging.Abstractions 10.0.14, Microsoft.Extensions.Logging.Configuration 10.0.13, Microsoft.Extensions.Options 10.0.14, Microsoft.Extensions.Options.ConfigurationExtensions 10.0.13, Microsoft.Extensions.Primitives 10.0.14, System.IO.Hashing 10.0.13, System.Security.Cryptography.Pkcs 10.0.14
+--- Shipped with Microsoft.Bcl.Cryptography 10.0.2, Microsoft.Extensions.DependencyModel 10.0.15, System.IO.Hashing 10.0.14
 
 .NET Runtime uses third-party libraries or other resources that may be
 distributed under licenses different than the .NET Runtime software.

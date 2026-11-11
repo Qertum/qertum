@@ -202,12 +202,11 @@ public sealed class Pkcs12ExportTests
     [InlineData("ML-KEM-768")]
     public void OpenSslReadsTheExportIncludingTheKey(string algorithm)
     {
-        var openSsl = OpenSslTool.Find() ?? throw SkipException("OpenSSL 3 is not installed.");
-        // OpenSSL 3.6 is the oldest tested to import a post-quantum PKCS#8 key from a PKCS#12 file.
-        if (algorithm.StartsWith("ML-", StringComparison.Ordinal) || algorithm.StartsWith("SLH-", StringComparison.Ordinal))
-        {
-            if (!OpenSslTool.IsAtLeast(openSsl, 3, 6)) throw SkipException("OpenSSL 3.6 or newer is needed to import a post-quantum key.");
-        }
+        // OpenSSL 3.6 is the oldest tested to import a post-quantum PKCS#8 key from a PKCS#12 file; OpenSSL 4 also does.
+        var postQuantum = algorithm.StartsWith("ML-", StringComparison.Ordinal) || algorithm.StartsWith("SLH-", StringComparison.Ordinal);
+        var openSsl = postQuantum
+            ? OpenSslTool.FindAtLeast(3, 6) ?? throw SkipException("OpenSSL 3.6 or newer is needed to import a post-quantum key.")
+            : OpenSslTool.Find() ?? throw SkipException("OpenSSL 3 is not installed.");
         var (certificatePem, keyPem, caPem) = Issue(Generate(algorithm));
         var path = Path.Combine(Path.GetTempPath(), $"qertum-{Guid.NewGuid():N}.pfx");
         File.WriteAllBytes(path, QertumKeyCodec.ExportPkcs12(certificatePem, keyPem, [caPem], Password, "leaf"));

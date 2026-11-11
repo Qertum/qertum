@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/Qertum/qertum/blob/main/SECURITY.md
+    about: Email security@qertum.com. Do not open a public issue for a security problem.
+  - name: Ask a question
+    url: https://github.com/Qertum/qertum/discussions/categories/q-a
+    about: Questions about installing, configuring or using Qertum.
+  - name: Documentation
+    url: https://github.com/Qertum/qertum/wiki
+    about: Installation, configuration, operations and the ACME, EST and REST interfaces.
