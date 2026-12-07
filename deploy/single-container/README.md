@@ -111,7 +111,7 @@ of `:`):
 public-origin rules. Admins can disable a JSON rule without editing the file; this override
 survives restart. Removing the JSON rule removes its active baseline effect.
 
-Admins can manage rules on the Webhooks page or through CLI:
+Admins can manage rules on the Webhook tab of the Notifications page or through CLI:
 
 ```bash
 qca webhooks destinations list
@@ -121,10 +121,32 @@ qca webhooks destinations mode listed-public
 qca webhooks destinations disable <rule-id>
 ```
 
-Only administrators can change destination policy. A user with `settings.edit` can manage webhook
+Only administrators can change destination policy. A user with `settings.edit` can manage notification
 subscriptions but cannot expand allowed destinations. Existing deliveries to internal receivers
 stop until an exact rule is added. Plan these rules before upgrading an installation with internal
 webhook receivers.
+
+### Email notifications (SMTP)
+
+Notification subscriptions can email people as well as call webhooks. Email stays off until you set an
+SMTP server in the container's environment; the web UI cannot set it. The password belongs in your
+secret store or an env file outside version control:
+
+```bash
+-e Notifications__Email__Smtp__Host=smtp.example.com \
+-e Notifications__Email__Smtp__Port=587 \
+-e Notifications__Email__Smtp__Security=StartTls \
+-e Notifications__Email__Smtp__Username=qertum \
+-e Notifications__Email__Smtp__Password="$SMTP_PASSWORD" \
+-e Notifications__Email__Smtp__FromAddress=qertum@example.com \
+-e Notifications__PublicWebUrl=https://ca.example.com:8080
+```
+
+`Security` is `StartTls` (default, port 587), `Implicit` (port 465) or `None` (no encryption: mail and
+credentials cross the network in clear text; the log and the Email tab warn). The SMTP server is chosen
+by you, so the webhook destination rules do not apply to it. `Notifications__PublicWebUrl` (optional)
+adds a link back to the item in each message. All keys and defaults are in the wiki's Configuration
+Reference.
 
 Because traffic is plain HTTP (direct port exposure), the entrypoint also sets
 `IdentityService__DisableTransportSecurity=true`,
@@ -484,5 +506,5 @@ Optional and off by default: an administrator switches it on in Settings → Iss
 ## Image tags
 
 `docker-compose.yml` reads the registry from `QERTUM_REGISTRY` and the tag from `QERTUM_IMAGE_TAG`
-(default `latest`). Pin an exact tag, for example `QERTUM_IMAGE_TAG=1.0.0`, so you decide when to
+(default `latest`). Pin an exact tag, for example `QERTUM_IMAGE_TAG=1.1.0`, so you decide when to
 upgrade and can roll back; for Docker Hub set `QERTUM_REGISTRY=docker.io/qertum`.

@@ -59,9 +59,12 @@ public sealed class CertificateRequestDbContext(
 
     public DbSet<Est.EstEnrollmentCredential> EstEnrollmentCredentials => Set<Est.EstEnrollmentCredential>();
 
-    public DbSet<Webhook> Webhooks => Set<Webhook>();
+    public DbSet<NotificationSubscription> NotificationSubscriptions => Set<NotificationSubscription>();
 
-    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+    /// <summary>Delivery targets of notification subscriptions, one subclass per channel (one table).</summary>
+    public DbSet<NotificationTarget> NotificationTargets => Set<NotificationTarget>();
+
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
 
     public DbSet<BackgroundJob> BackgroundJobs => Set<BackgroundJob>();
     public DbSet<BulkOperation> BulkOperations => Set<BulkOperation>();
@@ -256,29 +259,48 @@ public sealed class CertificateRequestDbContext(
             v => v == null ? null : webhookProtector.Protect(v),
             v => DecryptOrPassThrough(webhookProtector, v));
 
-        var webhook = modelBuilder.Entity<Webhook>();
-        webhook.HasKey(w => w.Id);
-        webhook.Property(w => w.Id)
-            .HasConversion(id => id.Value, g => new WebhookId(g));
-        webhook.Property(w => w.Name).IsRequired().HasMaxLength(200);
-        webhook.Property(w => w.Url).IsRequired().HasMaxLength(2000);
-        webhook.Property(w => w.Family).HasConversion<string>().IsRequired().HasMaxLength(30);
-        webhook.Property(w => w.Secret).HasConversion(webhookSecretConverter);
-        webhook.Property(w => w.EventsJson).IsRequired();
-        webhook.HasIndex(w => w.IsEnabled);
-        webhook.HasMany<WebhookDelivery>().WithOne().HasForeignKey(d => d.WebhookId);
+        var subscription = modelBuilder.Entity<NotificationSubscription>();
+        subscription.HasKey(n => n.Id);
+        subscription.Property(n => n.Id)
+            .HasConversion(id => id.Value, g => new NotificationSubscriptionId(g));
+        subscription.Property(n => n.Name).IsRequired().HasMaxLength(200);
+        subscription.Property(n => n.Family).HasConversion<string>().IsRequired().HasMaxLength(30);
+        subscription.Property(n => n.EventsJson).IsRequired();
+        subscription.HasIndex(n => n.IsEnabled);
+        subscription.HasMany(n => n.Targets).WithOne().HasForeignKey(t => t.SubscriptionId).OnDelete(DeleteBehavior.Cascade);
 
-        var webhookDelivery = modelBuilder.Entity<WebhookDelivery>();
-        webhookDelivery.HasKey(d => d.Id);
-        webhookDelivery.Property(d => d.WebhookId)
-            .HasConversion(id => id.Value, g => new WebhookId(g));
-        webhookDelivery.Property(d => d.EventType).IsRequired().HasMaxLength(50);
-        webhookDelivery.Property(d => d.Status).IsRequired().HasMaxLength(20);
-        webhookDelivery.Property(d => d.Payload).IsRequired();
-        webhookDelivery.Property(d => d.ResolvedUrl).HasMaxLength(4000);
-        // Primary query used by delivery service: pending rows due for retry
-        webhookDelivery.HasIndex(d => new { d.Status, d.NextAttemptAfterUtc });
-        webhookDelivery.HasIndex(d => d.WebhookId);
+        var target = modelBuilder.Entity<NotificationTarget>();
+        target.HasKey(t => t.Id);
+        target.Property(t => t.Id)
+            .HasConversion(id => id.Value, g => new NotificationTargetId(g));
+        target.Property(t => t.SubscriptionId)
+            .HasConversion(id => id.Value, g => new NotificationSubscriptionId(g));
+        target.Property(t => t.Channel).HasConversion<string>().HasMaxLength(20);
+        target.HasDiscriminator(t => t.Channel)
+            .HasValue<WebhookTarget>(NotificationChannelKind.Webhook)
+            .HasValue<EmailTarget>(NotificationChannelKind.Email);
+        target.HasIndex(t => t.SubscriptionId);
+        var webhookTarget = modelBuilder.Entity<WebhookTarget>();
+        webhookTarget.Property(t => t.Url).IsRequired().HasMaxLength(2000);
+        webhookTarget.Property(t => t.Secret).HasConversion(webhookSecretConverter);
+        modelBuilder.Entity<EmailTarget>().PrimitiveCollection(t => t.Recipients);
+
+        var delivery = modelBuilder.Entity<NotificationDelivery>();
+        delivery.HasKey(d => d.Id);
+        delivery.Property(d => d.SubscriptionId)
+            .HasConversion(id => id.Value, g => new NotificationSubscriptionId(g));
+        delivery.Property(d => d.TargetId)
+            .HasConversion(id => id.Value, g => new NotificationTargetId(g));
+        delivery.Property(d => d.Channel).HasConversion<string>().IsRequired().HasMaxLength(20);
+        delivery.Property(d => d.EventType).IsRequired().HasMaxLength(50);
+        delivery.Property(d => d.Status).IsRequired().HasMaxLength(20);
+        delivery.Property(d => d.Payload).IsRequired();
+        delivery.Property(d => d.ResolvedUrl).HasMaxLength(4000);
+        delivery.PrimitiveCollection(d => d.ResolvedRecipients);
+        delivery.HasOne<NotificationTarget>().WithMany().HasForeignKey(d => d.TargetId).OnDelete(DeleteBehavior.Cascade);
+        // Primary query used by the delivery loop: pending rows that are due.
+        delivery.HasIndex(d => new { d.Status, d.NextAttemptAfterUtc });
+        delivery.HasIndex(d => d.SubscriptionId);
 
         var issuer = modelBuilder.Entity<Issuer>();
         issuer.HasKey(i => i.Id);

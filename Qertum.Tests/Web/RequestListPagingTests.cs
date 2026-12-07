@@ -113,6 +113,18 @@ public sealed class RequestListPagingTests
     }
 
     [Fact]
+    public void RequestList_ShowsTheValidityAPendingRequestWillGet()
+    {
+        using var host = new Host();
+        host.Navigate("http://localhost/certificate-requests");
+
+        var cut = host.Context.Render<CertificateRequests>();
+        cut.WaitForElement("#certificate-requests-table");
+
+        Assert.Equal("365 days (default)", cut.Find("[data-test='requested-validity']").TextContent.Trim());
+    }
+
+    [Fact]
     public void RequestList_ChipCountsComeFromTheCountsEndpointNotTheFetchedPage()
     {
         // One row on the page, 137 Pending in the database: the chip must say 137.
@@ -326,6 +338,7 @@ public sealed class RequestListPagingTests
                             CommonName = "api.contoso.local",
                             RequestedBy = "alice@contoso.local",
                             Status = CertificateRequestStatus.Pending,
+                            EffectiveValidityDays = 365,
                             CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                             UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
                         }

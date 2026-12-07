@@ -15,7 +15,6 @@ namespace Qertum.Cli.Doctor.Checks;
 internal sealed class RevocationCheck : IDoctorCheck
 {
     private const int MaxCrlBytes = 10 << 20;
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public string Id => "revocation";
 
@@ -137,7 +136,7 @@ internal sealed class RevocationCheck : IDoctorCheck
     {
         try
         {
-            return JsonSerializer.Deserialize<CaSettings>(body, Web);
+            return JsonSerializer.Deserialize(body, ApiJsonContext.Default.CaSettings);
         }
         catch (JsonException)
         {

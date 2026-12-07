@@ -129,7 +129,7 @@ public static class IssuerEndpointMappings
         // The CA's own signing key leaves the server only here. Admin role, step-up and (when on) a second person's
         // approval gate it; the Web page and the docs say plainly that this is not a safe way to keep a CA key.
         admin.MapGet("/{id:guid}/private-key", async (Guid id, IIssuerRegistry issuers, IssuerKeyExporter exporter,
-            IAuditLogService audit, IWebhookService webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct) =>
+            IAuditLogService audit, INotificationPublisher webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct) =>
         {
             if (await issuers.GetAsync(new IssuerId(id), ct) is not { } handle || exporter.ReadKeyPem(handle.Issuer) is not { } keyPem)
                 return ApiProblem.NotFound("This server holds no private key for that issuer.");
@@ -141,7 +141,7 @@ public static class IssuerEndpointMappings
         });
 
         admin.MapPost("/{id:guid}/pfx", async (Guid id, ExportIssuerPfxRequest body, IIssuerRegistry issuers, IssuerKeyExporter exporter,
-            IAuditLogService audit, IWebhookService webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct) =>
+            IAuditLogService audit, INotificationPublisher webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct) =>
         {
             if (await issuers.GetAsync(new IssuerId(id), ct) is not { } handle || exporter.ReadKeyPem(handle.Issuer) is not { } keyPem
                 || handle.Issuer.CertificatePem is not { } certPem)
@@ -170,8 +170,8 @@ public static class IssuerEndpointMappings
         return v1;
     }
 
-    /// <summary>KeyAccess carries no issuer id or name (WebhookService suppresses both); the thumbprint names the key that left.</summary>
-    private static Task EnqueueKeyEgressAsync(IWebhookService webhooks, string eventName, string performedBy, Issuer issuer, CancellationToken ct) =>
+    /// <summary>KeyAccess carries no issuer id or name (NotificationService suppresses both); the thumbprint names the key that left.</summary>
+    private static Task EnqueueKeyEgressAsync(INotificationPublisher webhooks, string eventName, string performedBy, Issuer issuer, CancellationToken ct) =>
         webhooks.EnqueueEventAsync(new WebhookEvent(eventName, PerformedBy: performedBy,
             Fields: new Dictionary<string, string?>(StringComparer.Ordinal)
             {

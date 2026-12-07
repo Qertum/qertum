@@ -26,7 +26,8 @@ builder.Services.AddOpenTelemetry()
         .AddMeter(OperationsMetrics.MeterName));
 
 builder.Services.AddHostedService<CertificateRequestQueueConsumer>();
-builder.Services.AddWebhookDeliveryService();
+builder.Services.AddNotificationDelivery();
+builder.Services.AddSmtpOptions();
 builder.Services.AddBackgroundJobs();
 
 var host = builder.Build();
@@ -39,7 +40,10 @@ _ = host.Services.GetRequiredService<CertificateQueueMetrics>();
 // deployment and could win, producing a schema with no __EFMigrationsHistory that Migrate()
 // then refuses, taking ApiService down on first boot. Waiting is also required: the consumer's
 // dequeue loop does not catch a missing-table exception, and BackgroundServiceExceptionBehavior
-// defaults to StopHost, so starting before the schema exists would kill this host anyway.
+// defaults to StopHost, so starting before the schema exists would kill this host anyway. Since
+// .NET 11 that stop makes RunAsync rethrow, so the process exits non-zero with the exception
+// logged (it exited 0 before); runit (single container) and the compose restart policy
+// (multi-container) start it again, and the restarted host waits here for the schema.
 {
     var startupLogger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("QueueConsumer.Startup");
     var clock = host.Services.GetRequiredService<TimeProvider>();

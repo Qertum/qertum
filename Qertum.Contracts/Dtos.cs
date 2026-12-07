@@ -7,7 +7,7 @@ public sealed class CreateCertificateRequestRequest
 {
     /// <summary>X.509 Common Name (CN) for the certificate.</summary>
     [Required]
-    [MaxLength(200)]
+    [StringLength(200)]
     public string CommonName { get; init; } = string.Empty;
 
     // Note: there is deliberately no RequestedBy here. The requester is taken from the caller's
@@ -15,7 +15,7 @@ public sealed class CreateCertificateRequestRequest
 
     /// <summary>Certificate type, e.g. "WebServer" or "Client".</summary>
     [Required]
-    [MaxLength(50)]
+    [StringLength(50)]
     public string Type { get; init; } = "WebServer";
 
     /// <summary>JSON bag for type-specific properties such as SAN lists.</summary>
@@ -44,7 +44,7 @@ public sealed class UpdateCertificateRequestRequest
 {
     /// <summary>X.509 Common Name (CN) for the certificate.</summary>
     [Required]
-    [MaxLength(200)]
+    [StringLength(200)]
     public string CommonName { get; set; } = string.Empty;
 
     // Note: there is deliberately no RequestedBy here. Updating a request must not reassign it to
@@ -52,7 +52,7 @@ public sealed class UpdateCertificateRequestRequest
 
     /// <summary>Certificate type, e.g. "WebServer" or "Client".</summary>
     [Required]
-    [MaxLength(50)]
+    [StringLength(50)]
     public string Type { get; set; } = "WebServer";
 
     /// <summary>JSON bag for type-specific properties such as SAN lists.</summary>
@@ -101,7 +101,7 @@ public sealed class GenerateCaRequest
 {
     /// <summary>X.509 Common Name (CN) for the CA certificate.</summary>
     [Required]
-    [MaxLength(200)]
+    [StringLength(200)]
     public string CommonName { get; set; } = string.Empty;
 
     /// <summary>
@@ -111,23 +111,23 @@ public sealed class GenerateCaRequest
     public PqcStage? PqcStage { get; set; }
 
     /// <summary>Organization (O) in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? OrganizationName { get; set; }
 
     /// <summary>Organizational Unit (OU) in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? OrganizationalUnit { get; set; }
 
     /// <summary>Two-letter ISO country code (C) in the CA subject DN.</summary>
-    [MaxLength(2)]
+    [StringLength(2)]
     public string? Country { get; set; }
 
     /// <summary>State or province (ST) in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? State { get; set; }
 
     /// <summary>Locality or city (L) in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? Locality { get; set; }
 
     /// <summary>
@@ -164,16 +164,16 @@ public sealed class SaveCertificateTemplateRequest
 {
     /// <summary>Human-readable display name for the template.</summary>
     [Required]
-    [MaxLength(100)]
+    [StringLength(100)]
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Machine key used as CertificateRequest.Type. Must be unique and immutable once set.</summary>
     [Required]
-    [MaxLength(50)]
+    [StringLength(50)]
     public string TypeKey { get; init; } = string.Empty;
 
     /// <summary>Optional description of what this certificate type is used for.</summary>
-    [MaxLength(500)]
+    [StringLength(500)]
     public string? Description { get; init; }
 
     /// <summary>JSON array of key-usage flag names.</summary>
@@ -235,12 +235,12 @@ public sealed class SaveWebhookRequest
 {
     /// <summary>Human-readable display name.</summary>
     [Required]
-    [MaxLength(200)]
+    [StringLength(200)]
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Target URL that receives HTTP POST deliveries.</summary>
     [Required]
-    [MaxLength(2000)]
+    [StringLength(2000)]
     [Url]
     public string Url { get; init; } = string.Empty;
 

@@ -42,7 +42,7 @@ services:
     networks: [qertum]
 
   cache:
-    image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    image: valkey/valkey:9.1@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
     container_name: qertum-cache
     restart: unless-stopped
     # Regenerable cache (CRL, ACME nonces): no persistence, internal network only, never published.

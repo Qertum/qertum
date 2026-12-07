@@ -81,6 +81,9 @@ public static class WellKnownJobTypes
     /// <summary>Delete lifecycle events past their diagnostic or audit retention.</summary>
     public const string LifecycleEventRetention = "LifecycleEventRetention";
 
+    /// <summary>Deletes finished notification deliveries after <c>Notifications:DeliveryRetentionDays</c>.</summary>
+    public const string NotificationDeliveryRetention = "NotificationDeliveryRetention";
+
     /// <summary>Delete one batch of ACME orders past expiry plus retention, with their authorizations and challenges.</summary>
     public const string AcmeExpiryCleanup = "AcmeExpiryCleanup";
 

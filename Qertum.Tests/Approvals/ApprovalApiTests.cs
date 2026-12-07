@@ -27,8 +27,8 @@ public sealed class ApprovalApiTests
     {
         services.RemoveAll<IAuditLogService>();
         services.AddSingleton<IAuditLogService>(recorders.Audit);
-        services.RemoveAll<IWebhookService>();
-        services.AddSingleton<IWebhookService>(recorders.Webhooks);
+        services.RemoveAll<INotificationPublisher>();
+        services.AddSingleton<INotificationPublisher>(recorders.Webhooks);
     });
 
     private static async Task<JsonElement> JsonOf(HttpResponseMessage response) =>

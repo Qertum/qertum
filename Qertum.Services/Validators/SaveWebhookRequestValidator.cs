@@ -6,6 +6,10 @@ namespace Qertum.Services.Validators;
 
 internal sealed class SaveWebhookRequestValidator : AbstractValidator<SaveWebhookRequest>
 {
+    /// <summary>The message for a URL that is not an acceptable webhook destination.</summary>
+    internal const string UrlMessage =
+        "Url must be an absolute http or https URL without credentials, fragments, or placeholders in its authority.";
+
     public SaveWebhookRequestValidator()
     {
         RuleFor(r => r.Name).NotEmpty().MaximumLength(200);
@@ -16,7 +20,7 @@ internal sealed class SaveWebhookRequestValidator : AbstractValidator<SaveWebhoo
             .NotEmpty()
             .MaximumLength(2000)
             .Must(url => WebhookDestinationTarget.TryParse(url, out _, out _))
-            .WithMessage("Url must be an absolute http or https URL without credentials, fragments, or placeholders in its authority.");
+            .WithMessage(UrlMessage);
 
         // Placeholders are checked against the chosen family, so switching a webhook's family
         // re-validates its URL instead of silently emitting blanks.
@@ -32,24 +36,26 @@ internal sealed class SaveWebhookRequestValidator : AbstractValidator<SaveWebhoo
         RuleFor(r => r.EventsJson)
             .NotEmpty()
             .Must((request, json) => BeEventsOfFamily(json, request.Family))
-            .WithMessage((request, json) =>
-            {
-                var allowed = string.Join(", ",
-                    WellKnownWebhookEvents.EventsFor(request.Family).OrderBy(e => e, StringComparer.Ordinal));
-
-                // Name the offending events, not only the valid ones: an operator who mistyped one
-                // event in a list of six should not have to diff the two sets by eye.
-                var strays = StrayEvents(json, request.Family);
-                var lead = strays.Count > 0
-                    ? $"EventsJson names event(s) outside the {request.Family} family: {string.Join(", ", strays)}. "
-                    : $"EventsJson must be a JSON array of {request.Family} event names. ";
-
-                return lead + $"Valid {request.Family} events: {allowed}. An empty array subscribes to the whole family.";
-            })
+            .WithMessage((request, json) => EventsMessage(json, request.Family))
             .When(r => Enum.IsDefined(r.Family));
     }
 
-    private static bool BeEventsOfFamily(string json, WebhookEventFamily family)
+    /// <summary>Why <paramref name="json"/> is not a subset of <paramref name="family"/>'s events.</summary>
+    internal static string EventsMessage(string json, WebhookEventFamily family)
+    {
+        var allowed = string.Join(", ", WellKnownWebhookEvents.EventsFor(family).OrderBy(e => e, StringComparer.Ordinal));
+
+        // Name the offending events, not only the valid ones: an operator who mistyped one
+        // event in a list of six should not have to diff the two sets by eye.
+        var strays = StrayEvents(json, family);
+        var lead = strays.Count > 0
+            ? $"EventsJson names event(s) outside the {family} family: {string.Join(", ", strays)}. "
+            : $"EventsJson must be a JSON array of {family} event names. ";
+
+        return lead + $"Valid {family} events: {allowed}. An empty array subscribes to the whole family.";
+    }
+
+    internal static bool BeEventsOfFamily(string json, WebhookEventFamily family)
     {
         try
         {

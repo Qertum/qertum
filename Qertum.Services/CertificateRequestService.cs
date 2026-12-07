@@ -15,7 +15,7 @@ internal sealed class CertificateRequestUpdateConflictException()
 public sealed class CertificateRequestService(
     CertificateRequestDbContext dbContext,
     IAuditLogService auditLog,
-    IWebhookService webhookService,
+    INotificationPublisher webhookService,
     IIssuancePolicyService issuancePolicy,
     // Optional so the many test scopes that construct this service directly stay valid; every host
     // registers ICertificateGenerator in the same AddCustomCaServices call that registers this
@@ -1103,29 +1103,6 @@ public sealed class CertificateRequestService(
     {
         row.PolicyVersionId = decision.PolicyVersionId;
         row.PolicyEvaluatedAtUtc = decision.PolicyVersionId is null ? null : _clock.GetUtcNow().UtcDateTime;
-    }
-
-    // Allowed state machine transitions. Processing is owned by the queue consumer
-    // and cannot be set via the public API; it is excluded from user-visible transitions.
-    private static readonly Dictionary<CertificateRequestStatus, IReadOnlySet<CertificateRequestStatus>> AllowedTransitions =
-        new()
-        {
-            [CertificateRequestStatus.Pending]    = new HashSet<CertificateRequestStatus> { CertificateRequestStatus.Approved, CertificateRequestStatus.Rejected },
-            [CertificateRequestStatus.Approved]   = new HashSet<CertificateRequestStatus> { CertificateRequestStatus.Processing },
-            [CertificateRequestStatus.Processing] = new HashSet<CertificateRequestStatus> { CertificateRequestStatus.Issued, CertificateRequestStatus.Rejected },
-            // Revocation is asynchronous: the API writes PendingRevocation and the consumer finalizes
-            // Revoked. Issued -> Revoked stays allowed for MarkAsRevokedAsync, which finalizes in one
-            // step. Both revocation states are terminal-ward only — nothing walks back to Issued.
-            [CertificateRequestStatus.Issued]     = new HashSet<CertificateRequestStatus> { CertificateRequestStatus.PendingRevocation, CertificateRequestStatus.Revoked },
-            [CertificateRequestStatus.PendingRevocation] = new HashSet<CertificateRequestStatus> { CertificateRequestStatus.Revoked },
-            [CertificateRequestStatus.Rejected]   = new HashSet<CertificateRequestStatus>(),
-            [CertificateRequestStatus.Revoked]    = new HashSet<CertificateRequestStatus>()
-        };
-
-    private static void ValidateTransition(CertificateRequestStatus current, CertificateRequestStatus target)
-    {
-        if (!AllowedTransitions.TryGetValue(current, out var allowed) || !allowed.Contains(target))
-            throw new InvalidStateTransitionException(current, target);
     }
 
     public async Task<bool> DeleteAsync(CertificateRequestId id, string performedBy, CancellationToken cancellationToken = default)

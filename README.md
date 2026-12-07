@@ -22,7 +22,7 @@ docker run -d --name qertum \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 -p 127.0.0.1:8082:8082 -p 8083:8083 \
   -v qertum-data:/data \
   --restart unless-stopped \
-  qertum/qertum:1.0.0
+  qertum/qertum:1.1.0
 ```
 
 Open `http://localhost:8080` on the same machine, sign in as `admin` and follow the onboarding to create or
@@ -64,11 +64,11 @@ Two multi-architecture images (linux/amd64 and linux/arm64), identical on three 
   permissions.
 - **Issuer hierarchy**: an offline root with online intermediates, renewal of roots and intermediates with a new key under the same name, rollover and trust-bundle export.
 - **Revocation publishing**: a CRL at `/crl` and an OCSP responder at `/ocsp`.
-- **Webhooks** with HMAC signatures and retries, and metrics through OpenTelemetry.
+- **Notifications** to webhooks (HMAC-signed) and email, with retries, and metrics through OpenTelemetry.
 
 ## Architecture
 
-![Qertum 1.0.0 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)
+![Qertum 1.1.0 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)
 
 The diagram shows the complete architecture for this release. See
 [Architecture](https://github.com/Qertum/qertum/wiki/Architecture) for service roles, deployment choices and limits.
@@ -103,7 +103,7 @@ Each deployment also has its own guide next to its compose files:
 
 ## Building from source
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Docker.
+Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download) and Docker.
 
 ```bash
 dotnet build Qertum.sln

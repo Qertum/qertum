@@ -11,8 +11,6 @@ namespace Qertum.Cli.Api;
 /// </summary>
 internal static class CliApi
 {
-    private static readonly JsonSerializerOptions JsonPrint = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-
     public static CertificateRequestsApiClient CreateClient(ResolvedSession session)
     {
         var http = new HttpClient { BaseAddress = new Uri(session.ApiUrl.TrimEnd('/') + "/") };
@@ -83,7 +81,7 @@ internal static class CliApi
     /// <summary>Prints <paramref name="value"/> as indented camelCase JSON to <paramref name="output"/>.</summary>
     public static int PrintJson<T>(T value, TextWriter output)
     {
-        output.WriteLine(JsonSerializer.Serialize(value, JsonPrint));
+        output.WriteLine(JsonSerializer.Serialize(value, CliJson.PrintInfo<T>()));
         return 0;
     }
 

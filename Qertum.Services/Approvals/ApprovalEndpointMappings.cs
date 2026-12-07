@@ -24,7 +24,7 @@ public static class ApprovalEndpointMappings
         group.MapPost("/", async (
             RequestApprovalRequest body, IApprovalService approvals, CertificateRequestDbContext db,
             ICertificateAccessEvaluator accessEvaluator, IAuthorizationService authorization,
-            IAuditLogService auditLog, IWebhookService webhooks,
+            IAuditLogService auditLog, INotificationPublisher webhooks,
             HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct) =>
         {
             if (!ApprovalOperations.IsKnown(body.Operation))
@@ -48,11 +48,11 @@ public static class ApprovalEndpointMappings
         });
 
         group.MapPost("/{id:guid}/approve", (Guid id, DecideApprovalRequest? body, IApprovalService approvals, CertificateRequestDbContext db,
-            IAuditLogService auditLog, IWebhookService webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct)
+            IAuditLogService auditLog, INotificationPublisher webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct)
             => DecideAsync(id, approve: true, body, approvals, db, auditLog, webhooks, http, claims, ct));
 
         group.MapPost("/{id:guid}/deny", (Guid id, DecideApprovalRequest? body, IApprovalService approvals, CertificateRequestDbContext db,
-            IAuditLogService auditLog, IWebhookService webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct)
+            IAuditLogService auditLog, INotificationPublisher webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct)
             => DecideAsync(id, approve: false, body, approvals, db, auditLog, webhooks, http, claims, ct));
 
         group.MapGet("/", async (
@@ -85,7 +85,7 @@ public static class ApprovalEndpointMappings
 
     private static async Task<IResult> DecideAsync(
         Guid id, bool approve, DecideApprovalRequest? body, IApprovalService approvals, CertificateRequestDbContext db,
-        IAuditLogService auditLog, IWebhookService webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct)
+        IAuditLogService auditLog, INotificationPublisher webhooks, HttpContext http, IIdentityClaimsMapper claims, CancellationToken ct)
     {
         try
         {

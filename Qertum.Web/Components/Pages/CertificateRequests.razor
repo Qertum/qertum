@@ -102,6 +102,10 @@ else
                                         @GetValidityLabel(r.ValidFrom, r.ValidTo.Value)
                                     </span>
                                 }
+                                else if (RequestValidity.Describe(r) is { } requested)
+                                {
+                                    <span class="validity-badge na" data-test="requested-validity">@requested</span>
+                                }
                                 else
                                 {
                                     <span class="validity-badge na">—</span>
@@ -235,7 +239,6 @@ else
             }
 
             await LoadAsync();
-            StateHasChanged();
         }
         catch (OperationCanceledException) when (cts.Token.IsCancellationRequested)
         {

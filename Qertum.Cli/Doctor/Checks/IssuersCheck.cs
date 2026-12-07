@@ -12,7 +12,6 @@ namespace Qertum.Cli.Doctor.Checks;
 internal sealed class IssuersCheck : IDoctorCheck
 {
     private const int WarnDays = 90;
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public string Id => "issuers";
 
@@ -32,7 +31,7 @@ internal sealed class IssuersCheck : IDoctorCheck
         if (statusResponse.Status != HttpStatusCode.OK)
             return DoctorResult.Of(Id, DoctorStatus.Fail, $"GET /v1/ca/status answered {(int)statusResponse.Status!.Value}");
 
-        var status = Parse<CaStatusResponse>(statusResponse.Body);
+        var status = Parse(statusResponse.Body, ApiJsonContext.Default.CaStatusResponse);
         if (status is null)
             return DoctorResult.Of(Id, DoctorStatus.Fail, "GET /v1/ca/status answered something that is not a CA status");
         if (!status.IsInitialized)
@@ -63,7 +62,7 @@ internal sealed class IssuersCheck : IDoctorCheck
         }
         else
         {
-            var issuers = Parse<List<IssuerResponse>>(listResponse.Body);
+            var issuers = Parse(listResponse.Body, ApiJsonContext.Default.ListIssuerResponse);
             if (issuers is null)
                 return DoctorResult.Of(Id, DoctorStatus.Fail, "GET /v1/issuers answered something that is not an issuer list");
 
@@ -100,11 +99,11 @@ internal sealed class IssuersCheck : IDoctorCheck
             hint: worst == DoctorStatus.Pass ? null : "roll the issuer over before it ends (see the issuer commands under 'qca issuers')");
     }
 
-    private static T? Parse<T>(byte[] body) where T : class
+    private static T? Parse<T>(byte[] body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo) where T : class
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(body, Web);
+            return JsonSerializer.Deserialize(body, typeInfo);
         }
         catch (JsonException)
         {

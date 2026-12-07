@@ -45,11 +45,11 @@
 }
 else
 {
-    <div class="settings-tabs" role="tablist" aria-label="Settings groups">
+    <div class="page-tabs" role="tablist" aria-label="Settings groups">
         @foreach (var tab in VisibleTabs)
         {
             <button type="button" role="tab" id="settings-tab-@tab.Key"
-                    class="settings-tab @(activeTab == tab.Key ? "active" : "")"
+                    class="page-tab @(activeTab == tab.Key ? "active" : "")"
                     aria-selected="@(activeTab == tab.Key ? "true" : "false")"
                     aria-controls="settings-panel"
                     @onclick="() => SelectTab(tab.Key)">
@@ -906,13 +906,6 @@ else
             </div>
         }
 
-        @if (activeTab == "webhooks")
-        {
-            <AuthorizeView Roles="admin">
-                <WebhookDestinationPolicyPanel />
-            </AuthorizeView>
-        }
-
         @if (activeTab == "system")
         {
             <div class="form-card animate-in">
@@ -1076,7 +1069,6 @@ else
         new("revocation", "Revocation", "bi-slash-circle"),
         new("acme", "ACME", "bi-robot"),
         new("est", "EST", "bi-hdd-network"),
-        new("webhooks", "Webhook destinations", "bi-broadcast", AdminOnly: true),
         new("system", "System", "bi-gear"),
     ];
 
@@ -1094,6 +1086,13 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        // Webhook destinations moved to the Webhook tab of Notifications; old links still arrive.
+        if (Section == "webhooks")
+        {
+            Nav.NavigateTo("/notifications?tab=webhook", replace: true);
+            return;
+        }
+
         isAdmin = AuthenticationStateTask is not null
             && (await AuthenticationStateTask).User.IsInRole("admin");
         activeTab = VisibleTabs.Any(t => t.Key == Section) ? Section! : Tabs[0].Key;

@@ -1,14 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke="#F5F7F5">
-  <!-- The qertum.com header mark: two dashed rings and a tail, paper on the ink page. -->
-  <defs>
-    <mask id="mark-mask">
-      <rect width="120" height="120" fill="white"/>
-      <rect x="84" y="84" width="12" height="12" fill="black" transform="rotate(45 90 90)"/>
-    </mask>
-  </defs>
-  <g mask="url(#mark-mask)">
-    <circle cx="60" cy="60" r="41" stroke-width="6" pathLength="120" stroke-dasharray="5 5"/>
-    <circle cx="60" cy="60" r="29" stroke-width="6" pathLength="120" stroke-dasharray="5 5" stroke-dashoffset="5"/>
-  </g>
-  <line x1="82" y1="82" x2="98" y2="98" stroke-width="6" stroke-linecap="butt"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke="#F5F7F5" stroke-width="6" stroke-linecap="round">
+  <!-- The qertum.com header mark: two dashed rings and a tail, paper on the ink page; paths from the dark avatar artwork of the brand kit. -->
+  <path d="M100.78 55.71 A41 41 0 0 1 100.78 64.29"/><path d="M99.31 71.64 A41 41 0 0 1 96.03 79.56"/><path d="M79.56 96.03 A41 41 0 0 1 71.64 99.31"/><path d="M64.29 100.78 A41 41 0 0 1 55.71 100.78"/><path d="M48.36 99.31 A41 41 0 0 1 40.44 96.03"/><path d="M34.20 91.86 A41 41 0 0 1 28.14 85.80"/><path d="M23.97 79.56 A41 41 0 0 1 20.69 71.64"/><path d="M19.22 64.29 A41 41 0 0 1 19.22 55.71"/><path d="M20.69 48.36 A41 41 0 0 1 23.97 40.44"/><path d="M28.14 34.20 A41 41 0 0 1 34.20 28.14"/><path d="M40.44 23.97 A41 41 0 0 1 48.36 20.69"/><path d="M55.71 19.22 A41 41 0 0 1 64.29 19.22"/><path d="M71.64 20.69 A41 41 0 0 1 79.56 23.97"/><path d="M85.80 28.14 A41 41 0 0 1 91.86 34.20"/><path d="M96.03 40.44 A41 41 0 0 1 99.31 48.36"/><path d="M88.77 63.65 A29 29 0 0 1 86.74 71.22"/><path d="M83.09 77.55 A29 29 0 0 1 77.55 83.09"/><path d="M71.22 86.74 A29 29 0 0 1 63.65 88.77"/><path d="M56.35 88.77 A29 29 0 0 1 48.78 86.74"/><path d="M42.45 83.09 A29 29 0 0 1 36.91 77.55"/><path d="M33.26 71.22 A29 29 0 0 1 31.23 63.65"/><path d="M31.23 56.35 A29 29 0 0 1 33.26 48.78"/><path d="M36.91 42.45 A29 29 0 0 1 42.45 36.91"/><path d="M48.78 33.26 A29 29 0 0 1 56.35 31.23"/><path d="M63.65 31.23 A29 29 0 0 1 71.22 33.26"/><path d="M77.55 36.91 A29 29 0 0 1 83.09 42.45"/><path d="M86.74 48.78 A29 29 0 0 1 88.77 56.35"/><line x1="88.99" y1="88.99" x2="94.64" y2="94.64"/></svg>

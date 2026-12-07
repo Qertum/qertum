@@ -68,7 +68,7 @@ internal static class DoctorCommands
         var report = await DoctorRunner.RunAsync(AllChecks(), context, ct);
         if (json)
             await output.WriteLineAsync(System.Text.Json.JsonSerializer.Serialize(DoctorRenderer.Json(report),
-                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }));
+                CliJson.PrintInfo<DoctorJsonReport>()));
         else
             await output.WriteAsync(DoctorRenderer.Table(report));
         return report.ExitCode;

@@ -11,8 +11,7 @@
             <div class="form-help" data-test="destination-policy-applies-immediately">
                 Controls which addresses webhook deliveries may reach. Public destinations are allowed by default;
                 internal receivers need an exact origin and IP address rule. Each change here applies as soon as
-                you make it — <em>Save settings</em> does not include it. Subscriptions are authored on
-                <a href="/webhooks">Webhooks</a>.
+                you make it. Subscriptions and their webhook targets are on the <em>Subscriptions</em> tab.
             </div>
 
             @if (!string.IsNullOrEmpty(message))

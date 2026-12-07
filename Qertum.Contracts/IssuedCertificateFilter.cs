@@ -7,7 +7,7 @@ namespace Qertum.Services;
 /// request's status and <c>ValidTo</c> rather than stored, and the buckets are mutually exclusive:
 /// every issued certificate falls in exactly one.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<IssuedCertificateFilter>))]
 public enum IssuedCertificateFilter
 {
     /// <summary>Issued, and not due to expire within <see cref="IssuedCertificateCounts.ExpiringWindowDays"/>.</summary>

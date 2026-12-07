@@ -2,6 +2,10 @@
 # runit service: stdout/stderr go to the container log; the environment is the one entrypoint.sh exported.
 exec 2>&1
 cd /app/acmeservice
+# Start only after the API: it creates and migrates the shared database before it listens on 8082, and a process
+# that opened the database before its tables existed kept failing with "no such table" afterwards. The AppHost and
+# the multi-container compose file order the CA hosts after the API the same way.
+until bash -c 'exec 3<>/dev/tcp/127.0.0.1/8082' 2>/dev/null; do sleep 0.5; done
 # ACME is never behind a proxy: it does not trust X-Forwarded-* even when the other services do.
 unset ASPNETCORE_FORWARDEDHEADERS_ENABLED
 export ASPNETCORE_URLS="http://0.0.0.0:8083"

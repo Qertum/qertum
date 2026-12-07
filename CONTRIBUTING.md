@@ -10,7 +10,7 @@ Thank you for helping. Bug reports, documentation fixes and pull requests are we
 
 ## Building and testing
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Docker.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and Docker.
 
 ```bash
 dotnet build Qertum.sln

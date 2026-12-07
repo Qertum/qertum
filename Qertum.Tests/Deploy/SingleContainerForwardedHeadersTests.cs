@@ -45,7 +45,7 @@ public sealed class SingleContainerForwardedHeadersTests
         Assert.True(unset >= 0 && unset < exec, "acmeservice/run must unset ASPNETCORE_FORWARDEDHEADERS_ENABLED before it starts");
     }
 
-    private static string Read(string name)
+    internal static string Read(string name)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {

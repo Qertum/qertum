@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using Qertum.Services.Auth;
@@ -23,8 +24,6 @@ namespace Qertum.Services;
 
 public static class ApiEndpointMappings
 {
-    private const string CrlCacheKey = CrlCache.Key;
-    private const string CrlCacheDeltaKey = CrlCache.DeltaKey;
     private const string OcspResponseContentType = "application/ocsp-response";
 
     /// <summary>Resolves the calling identity, including its CA permission, for policy evaluation.</summary>
@@ -56,6 +55,9 @@ public static class ApiEndpointMappings
         // no versioning library in play, so a future /v2/ is a second MapGroup here rather than
         // version metadata on each endpoint. Clients on /v1/ keep working when it lands.
         var v1 = endpoints.MapGroup("/v1");
+
+        v1.MapGet("/server-version", (ServerVersionResponse version) => Results.Ok(version))
+            .RequireAuthorization();
 
         v1.MapGet("/certificate-inventory", async (
             CertificateInventoryService inventory, int page = 1, int pageSize = 100,
@@ -215,6 +217,7 @@ public static class ApiEndpointMappings
             if (request is null) return ApiProblem.NotFound();
             if (request.IssuerId is { } issuerId)
                 request.IssuerName = (await issuers.GetAsync(issuerId, cancellationToken))?.Issuer.Name;
+            await service.FillEffectiveValidityAsync([request], cancellationToken);
             ProgressHints.Apply(httpContext.Response, request.Status);
             return Results.Ok(request);
         });
@@ -441,7 +444,7 @@ public static class ApiEndpointMappings
             CertificateRequestApiService service,
             ICertificateAccessEvaluator accessEvaluator,
             IAuditLogService auditLog,
-            IWebhookService webhookService,
+            INotificationPublisher webhookService,
             HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
             CancellationToken cancellationToken) =>
         {
@@ -463,7 +466,7 @@ public static class ApiEndpointMappings
             await auditLog.LogAsync("PrivateKeyDownloaded", performedBy, id, request.CommonName,
                 KeyAccessAudit.PrivateKeyDetail(request.KeyAlgorithm, pqc == true), cancellationToken);
 
-            // KeyAccess deliberately carries no common name and no request id — WebhookService
+            // KeyAccess deliberately carries no common name and no request id — NotificationService
             // suppresses both — so the thumbprint is what identifies the key that left.
             var downloadedCertPem = pqc == true ? request.PqcCertificatePem : request.CertificatePem;
             await webhookService.EnqueueEventAsync(new WebhookEvent(
@@ -487,7 +490,7 @@ public static class ApiEndpointMappings
             ICertificateAccessEvaluator accessEvaluator,
             IIssuerRegistry issuers,
             IAuditLogService auditLog,
-            IWebhookService webhookService,
+            INotificationPublisher webhookService,
             HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
             CancellationToken cancellationToken) =>
         {
@@ -1167,83 +1170,9 @@ public static class ApiEndpointMappings
         v1.MapPqcApi();
         v1.MapPqcReportApi();
 
-        // Webhooks — settings.edit only
-        var webhooksGroup = v1.MapGroup("/webhooks").RequireAuthorization(AppPermissions.SettingsEdit);
-
-        webhooksGroup.MapGet("/", async (IWebhookService webhookService, CancellationToken cancellationToken) =>
-            Results.Ok(await webhookService.GetAllAsync(cancellationToken)));
-
-        webhooksGroup.MapGet("/{id:guid}", async (Guid id, IWebhookService webhookService, CancellationToken cancellationToken) =>
-        {
-            var webhook = await webhookService.GetByIdAsync(new WebhookId(id), cancellationToken);
-            return webhook is null ? ApiProblem.NotFound() : Results.Ok(webhook);
-        });
-
-        webhooksGroup.MapPost("/", async (
-            SaveWebhookRequest request,
-            IValidator<SaveWebhookRequest> validator,
-            IWebhookService webhookService,
-            IWebhookDestinationPolicyService destinations,
-            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
-            CancellationToken cancellationToken) =>
-        {
-            var validation = await validator.ValidateAsync(request, cancellationToken);
-            if (!validation.IsValid)
-                return Results.ValidationProblem(validation.ToErrorDictionary());
-
-            var destinationPolicy = await destinations.GetEffectiveAsync(cancellationToken);
-            if (!destinations.CanSaveUrl(destinationPolicy, request.Url, out var destinationError))
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Url"] = [destinationError!] });
-
-            var performedBy = claimsMapper.GetName(httpContext.User);
-            var webhook = new Webhook
-            {
-                Name = request.Name,
-                Url = request.Url,
-                Family = request.Family,
-                Secret = string.IsNullOrEmpty(request.Secret) ? null : request.Secret,
-                EventsJson = request.EventsJson,
-                IsEnabled = request.IsEnabled
-            };
-            var created = await webhookService.CreateAsync(webhook, performedBy, cancellationToken);
-            return Results.Created($"/v1/webhooks/{created.Id}", created);
-        });
-
-        webhooksGroup.MapPut("/{id:guid}", async (
-            Guid id,
-            SaveWebhookRequest request,
-            IValidator<SaveWebhookRequest> validator,
-            IWebhookService webhookService,
-            IWebhookDestinationPolicyService destinations,
-            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
-            CancellationToken cancellationToken) =>
-        {
-            var validation = await validator.ValidateAsync(request, cancellationToken);
-            if (!validation.IsValid)
-                return Results.ValidationProblem(validation.ToErrorDictionary());
-
-            var destinationPolicy = await destinations.GetEffectiveAsync(cancellationToken);
-            if (!destinations.CanSaveUrl(destinationPolicy, request.Url, out var destinationError))
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Url"] = [destinationError!] });
-
-            var performedBy = claimsMapper.GetName(httpContext.User);
-            var updated = await webhookService.UpdateAsync(new WebhookId(id), new Webhook
-            {
-                Name = request.Name,
-                Url = request.Url,
-                Family = request.Family,
-                Secret = request.Secret,   // null = keep, "" = clear (handled in service)
-                EventsJson = request.EventsJson,
-                IsEnabled = request.IsEnabled
-            }, performedBy, cancellationToken);
-            return updated is null ? ApiProblem.NotFound() : Results.Ok(updated);
-        });
-
-        webhooksGroup.MapDelete("/{id:guid}", async (Guid id, IWebhookService webhookService, HttpContext httpContext, IIdentityClaimsMapper claimsMapper, CancellationToken cancellationToken) =>
-        {
-            var deleted = await webhookService.DeleteAsync(new WebhookId(id), claimsMapper.GetName(httpContext.User), cancellationToken);
-            return deleted ? Results.NoContent() : ApiProblem.NotFound();
-        });
+        // 1.0 webhook routes, kept until 2.0 over notification subscriptions — settings.edit only
+        v1.MapLegacyWebhookApi();
+        v1.MapNotificationApi();
 
         v1.MapWebhookDestinationApi();
 
@@ -1613,15 +1542,62 @@ internal static class ValidationResultExtensions
 
 public sealed class CertificateRequestApiService(
     ICertificateRequestService certificateRequestService,
-    Policies.ICertificateRequestPreviewService previewService)
+    Policies.ICertificateRequestPreviewService previewService,
+    CertificateRequestDbContext db)
 {
+    /// <summary>
+    /// Sets <see cref="CertificateRequest.EffectiveValidityDays"/> on every request that has no certificate
+    /// yet, by the rule its signer applies: a root CA request uses the validity chosen at onboarding
+    /// (<see cref="RootCaProperties.ValidityDays"/>), every other request <see cref="Policies.ValidityDefaults"/>.
+    /// Reads the settings and templates without tracking and never inserts the settings row.
+    /// </summary>
+    public async Task FillEffectiveValidityAsync(IReadOnlyCollection<CertificateRequest> requests, CancellationToken cancellationToken = default)
+    {
+        var unissued = requests.Where(r => r.ValidFrom is null).ToList();
+        if (unissued.Count == 0) return;
+
+        var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, cancellationToken);
+        var typeKeys = unissued.Select(r => r.Type).OfType<string>().Distinct().ToList();
+        var templates = await db.CertificateTemplates.AsNoTracking()
+            .Where(t => typeKeys.Contains(t.TypeKey))
+            .ToDictionaryAsync(t => t.TypeKey, cancellationToken);
+        foreach (var request in unissued)
+        {
+            if (request.Type == WellKnownCertificateTypes.RootCa)
+            {
+                request.EffectiveValidityDays = RootCaValidityDays(request.PropertiesJson);
+                continue;
+            }
+            var template = request.Type is { } type ? templates.GetValueOrDefault(type) : null;
+            request.EffectiveValidityDays = Policies.ValidityDefaults.EffectiveValidityDays(request, template, settings);
+        }
+    }
+
     public Task<IReadOnlyDictionary<string, OcspCertificateStatus>> GetRevocationStatusesAsync(
         IReadOnlyCollection<string> serialNumbers, CancellationToken cancellationToken = default)
         => certificateRequestService.GetRevocationStatusesAsync(serialNumbers, cancellationToken);
 
-    public Task<PagedResult<CertificateRequest>> GetAllAsync(int page = 1, int pageSize = 100,
+    // IssuanceSigner reads the root's validity from these properties; a missing value is its 3650-day default,
+    // an unreadable one is left unknown rather than guessed.
+    private static int? RootCaValidityDays(string? propertiesJson)
+    {
+        if (string.IsNullOrWhiteSpace(propertiesJson)) return new RootCaProperties().ValidityDays;
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<RootCaProperties>(propertiesJson) is { ValidityDays: > 0 } props
+                ? props.ValidityDays
+                : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    public async Task<PagedResult<CertificateRequest>> GetAllAsync(int page = 1, int pageSize = 100,
         CertificateRequestStatus? status = null, string? search = null, CancellationToken cancellationToken = default)
-        => certificateRequestService.GetAllAsync(page, pageSize, status, search, cancellationToken);
+    {
+        var result = await certificateRequestService.GetAllAsync(page, pageSize, status, search, cancellationToken);
+        await FillEffectiveValidityAsync(result.Items, cancellationToken);
+        return result;
+    }
 
     public Task<CertificateRequestStatusCounts> GetStatusCountsAsync(string? search = null, CancellationToken cancellationToken = default)
         => certificateRequestService.GetStatusCountsAsync(search, cancellationToken);

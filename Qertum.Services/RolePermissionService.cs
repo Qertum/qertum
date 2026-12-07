@@ -9,7 +9,7 @@ public sealed class RolePermissionService(
     CertificateRequestDbContext dbContext,
     IMemoryCache cache,
     IAuditLogService auditLog,
-    IWebhookService webhookService,
+    INotificationPublisher webhookService,
     IDistributedCache sharedCache,
     ILogger<RolePermissionService> logger) : IRolePermissionService
 {

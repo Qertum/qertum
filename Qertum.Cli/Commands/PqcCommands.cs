@@ -58,7 +58,7 @@ internal static class PqcCommands
         Sub(stage, "show", ShowHelp, async (r, api, ct) =>
         {
             var settings = await api.GetSettingsAsync(ct);
-            if (Json(r)) return CliApi.PrintJson(new { pqcStage = settings.PqcStage });
+            if (Json(r)) return CliApi.PrintJson(new PqcStageOutput(settings.PqcStage));
             Console.WriteLine(settings.PqcStage);
             return 0;
         });
@@ -72,7 +72,7 @@ internal static class PqcCommands
                 return 1;
             }
             var settings = await api.SetPqcStageAsync(value, ct);
-            if (Json(r)) return CliApi.PrintJson(new { pqcStage = settings.PqcStage });
+            if (Json(r)) return CliApi.PrintJson(new PqcStageOutput(settings.PqcStage));
             Console.WriteLine($"PQC stage is now {settings.PqcStage}");
             return 0;
         }, stageArg);

@@ -141,12 +141,7 @@ public sealed class RolePermissionsApiTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-            db.Webhooks.Add(new Webhook
-            {
-                Name = "settings", Url = "https://hooks.example/settings", Family = WebhookEventFamily.Settings,
-                EventsJson = "[]", IsEnabled = true, CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow
-            });
-            await db.SaveChangesAsync(ct);
+            await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(db, WebhookEventFamily.Settings, "https://hooks.example/settings", "[]", ct: ct);
         }
         using var admin = Admin(factory);
 
@@ -155,7 +150,7 @@ public sealed class RolePermissionsApiTests
 
         using var check = factory.Services.CreateScope();
         var deliveries = await check.ServiceProvider.GetRequiredService<CertificateRequestDbContext>()
-            .WebhookDeliveries.AsNoTracking().ToListAsync(ct);
+            .NotificationDeliveries.AsNoTracking().ToListAsync(ct);
         var delivery = Assert.Single(deliveries);
         Assert.Equal(WellKnownWebhookEvents.RolePermissionsUpdated, delivery.EventType);
         Assert.Contains("\"grantedPermissions\":\"certificates.view\"", delivery.Payload);

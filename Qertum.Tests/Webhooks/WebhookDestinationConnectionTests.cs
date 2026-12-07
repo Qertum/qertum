@@ -22,10 +22,11 @@ public sealed class WebhookDestinationConnectionTests
         services.AddOptions();
         services.AddSingleton<IWebhookDnsResolver>(resolver);
         services.AddSingleton<IWebhookSocketConnector>(connector);
-        services.AddWebhookDeliveryService();
+        services.AddNotificationDelivery();
         using var provider = services.BuildServiceProvider();
-        var worker = Assert.Single(provider.GetServices<IHostedService>().OfType<WebhookDeliveryService>());
-        var clientField = typeof(WebhookDeliveryService).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+        Assert.Single(provider.GetServices<IHostedService>().OfType<NotificationDeliveryService>());
+        var worker = Assert.Single(provider.GetServices<INotificationSender>().OfType<WebhookSender>());
+        var clientField = typeof(WebhookSender).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single(field => field.FieldType == typeof(HttpClient));
         var client = Assert.IsType<HttpClient>(clientField.GetValue(worker));
 

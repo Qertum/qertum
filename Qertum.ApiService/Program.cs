@@ -27,6 +27,9 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     context.ProblemDetails.Extensions["traceId"] = Qertum.Services.CorrelationIds.For(context.HttpContext));
 builder.Services.AddCustomCaServices(builder.Configuration.GetConnectionString("CertificateRequests"), builder.Environment.EnvironmentName);
 builder.Services.AddBulkOperations();
+builder.Services.AddSmtpOptions();
+// Polymorphic bodies (notification targets) name their kind in "channel", which a client may send in any position.
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.AllowOutOfOrderMetadataProperties = true);
 builder.Services.AddApprovals();
 builder.Services.AddWebhookDestinationPolicyOptions();
 
@@ -58,6 +61,7 @@ var identityOptions = builder.Services.AddQertumJwtAuthentication(
 builder.AddQertumDistributedCache();
 
 builder.Services.AddQertumAuthorization();
+builder.Services.AddSingleton(Qertum.ApiService.ServerVersion.Current());
 
 builder.Services.AddApiRateLimiting();
 
@@ -121,12 +125,12 @@ using (var scope = app.Services.CreateScope())
                 missingTables, db.Database.GetConnectionString());
             Environment.Exit(1);
         }
-        var reencrypted = PrivateKeyAtRest.EncryptPlainKeysAsync(db).GetAwaiter().GetResult();
+        var reencrypted = await PrivateKeyAtRest.EncryptPlainKeysAsync(db);
         if (reencrypted > 0)
             startupLogger.LogInformation("Encrypted the stored private keys of {Count} certificate requests that an older version kept in plain text.", reencrypted);
         var policy = scope.ServiceProvider.GetRequiredService<IWebhookDestinationPolicyService>();
         var policyOptions = scope.ServiceProvider.GetRequiredService<IOptions<WebhookDestinationPolicyOptions>>().Value;
-        policy.ReconcileAsync(policyOptions).GetAwaiter().GetResult();
+        await policy.ReconcileAsync(policyOptions);
     }
     catch (Exception ex)
     {
@@ -143,13 +147,12 @@ using (var scope = app.Services.CreateScope())
 {
     try
     {
-        IssuerBootstrap.EnsureLegacyIssuerAsync(
+        await IssuerBootstrap.EnsureLegacyIssuerAsync(
                 scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>(),
                 scope.ServiceProvider.GetRequiredService<ICertificateGenerator>(),
                 scope.ServiceProvider.GetRequiredService<IAuditLogService>(),
                 scope.ServiceProvider.GetRequiredService<TimeProvider>(),
-                CancellationToken.None)
-            .GetAwaiter().GetResult();
+                CancellationToken.None);
     }
     catch (Exception ex)
     {
@@ -212,7 +215,6 @@ app.UseExceptionHandler(exHandler =>
         (ctx.Response.StatusCode, string title) = ex switch
         {
             NotFoundException                  => (404, "Not Found"),
-            InvalidStateTransitionException    => (409, "Invalid State Transition"),
             DuplicateRequestException          => (409, "Duplicate Request"),
             CaNotInitializedException          => (409, "CA Not Initialized"),
             IssuancePolicyConflictException    => (409, "Issuance Policy Conflict"),

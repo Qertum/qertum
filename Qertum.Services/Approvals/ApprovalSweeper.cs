@@ -12,7 +12,7 @@ public sealed class ApprovalSweeper(
     CertificateRequestDbContext db,
     IOptions<ApprovalOptions> options,
     IAuditLogService auditLog,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     TimeProvider? timeProvider = null)
 {
     /// <summary>The actor written to the audit entry of an expiry.</summary>

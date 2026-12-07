@@ -14,6 +14,10 @@ public sealed class AccessTokenHandler(
     AuthenticationStateProvider authenticationStateProvider,
     IStepUpNotifier? stepUp = null) : DelegatingHandler
 {
+    // BL0013 asks a reader of the authentication state to subscribe to its changes, which fits a
+    // component that keeps what it read. This handler keeps nothing: it asks again on every request
+    // (and again around a token refresh), so it cannot act on stale state.
+#pragma warning disable BL0013
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -82,4 +86,5 @@ public sealed class AccessTokenHandler(
 
     private async Task<bool> IsAuthenticatedAsync() =>
         (await authenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+#pragma warning restore BL0013
 }

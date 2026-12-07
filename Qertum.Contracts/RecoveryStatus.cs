@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>How a reported recovery record compares with its limit.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<RecoveryItemState>))]
 public enum RecoveryItemState
 {
     /// <summary>A valid record, no older than its limit.</summary>

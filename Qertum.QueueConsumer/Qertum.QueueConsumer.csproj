@@ -5,9 +5,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Lets Qertum.Tests construct and exercise WebhookDeliveryService directly
+    <!-- Lets Qertum.Tests construct and exercise NotificationDeliveryService and the senders directly
          instead of reimplementing its retry/signature logic in the test. -->
     <InternalsVisibleTo Include="Qertum.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The email notification channel's SMTP client (Microsoft does not recommend System.Net.Mail.SmtpClient for new work). -->
+    <PackageReference Include="MailKit" />
   </ItemGroup>
 
 </Project>

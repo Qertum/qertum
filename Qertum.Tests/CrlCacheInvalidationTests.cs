@@ -34,7 +34,7 @@ public sealed class CrlCacheInvalidationTests
         services.AddSingleton<Qertum.Services.Policies.IIssuancePolicyEvaluator, Qertum.Services.Policies.IssuancePolicyEvaluator>();
         services.AddScoped<Qertum.Services.Policies.IIssuancePolicyService, Qertum.Services.Policies.IssuancePolicyService>();
         services.AddSingleton<IAuditLogService, NullAuditLogService>();
-        services.AddSingleton<IWebhookService, NullWebhookService>();
+        services.AddSingleton<INotificationPublisher, NullWebhookService>();
         services.AddSingleton<ICertificateGenerator, NoopCertificateGenerator>();
         services.AddSingleton<ICertificateTemplateService, NullTemplateService>();
         services.AddLogging();
@@ -118,7 +118,7 @@ public sealed class CrlCacheInvalidationTests
         services.AddSingleton<Qertum.Services.Policies.IIssuancePolicyEvaluator, Qertum.Services.Policies.IssuancePolicyEvaluator>();
         services.AddScoped<Qertum.Services.Policies.IIssuancePolicyService, Qertum.Services.Policies.IssuancePolicyService>();
         services.AddSingleton<IAuditLogService, NullAuditLogService>();
-        services.AddSingleton<IWebhookService, NullWebhookService>();
+        services.AddSingleton<INotificationPublisher, NullWebhookService>();
         services.AddSingleton<ICertificateGenerator, NoopCertificateGenerator>();
         services.AddSingleton<ICertificateTemplateService, NullTemplateService>();
         services.AddLogging();
@@ -198,7 +198,7 @@ public sealed class CrlCacheInvalidationTests
         services.AddSingleton<Qertum.Services.Policies.IIssuancePolicyEvaluator, Qertum.Services.Policies.IssuancePolicyEvaluator>();
         services.AddScoped<Qertum.Services.Policies.IIssuancePolicyService, Qertum.Services.Policies.IssuancePolicyService>();
         services.AddSingleton<IAuditLogService, NullAuditLogService>();
-        services.AddSingleton<IWebhookService, NullWebhookService>();
+        services.AddSingleton<INotificationPublisher, NullWebhookService>();
         services.AddSingleton<ICertificateGenerator, NoopCertificateGenerator>();
         services.AddSingleton<ICertificateTemplateService, NullTemplateService>();
         services.AddLogging();
@@ -262,13 +262,8 @@ public sealed class CrlCacheInvalidationTests
             => Task.FromResult<IReadOnlyList<AuditLogEntry>>([]);
     }
 
-    private sealed class NullWebhookService : IWebhookService
+    private sealed class NullWebhookService : INotificationPublisher
     {
-        public Task<IReadOnlyList<Webhook>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Webhook>>([]);
-        public Task<Webhook?> GetByIdAsync(WebhookId id, CancellationToken cancellationToken = default) => Task.FromResult<Webhook?>(null);
-        public Task<Webhook> CreateAsync(Webhook webhook, string performedBy, CancellationToken cancellationToken = default) => Task.FromResult(webhook);
-        public Task<Webhook?> UpdateAsync(WebhookId id, Webhook webhook, string performedBy, CancellationToken cancellationToken = default) => Task.FromResult<Webhook?>(null);
-        public Task<bool> DeleteAsync(WebhookId id, string performedBy, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task EnqueueEventAsync(WebhookEvent webhookEvent, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

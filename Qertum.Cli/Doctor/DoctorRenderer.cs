@@ -27,22 +27,11 @@ internal static class DoctorRenderer
         return text.ToString();
     }
 
-    public static object Json(DoctorReport report) => new
-    {
-        checks = report.Results.Select(r => new
-        {
-            id = r.Id,
-            status = r.Status.ToString().ToLowerInvariant(),
-            summary = r.Summary,
-            verified = r.Verified,
-            notVerified = r.NotVerified,
-            findings = r.Findings,
-            hint = r.Hint,
-            reason = r.Reason
-        }).ToList(),
-        summary = new { passed = report.Passed, warnings = report.Warnings, failed = report.Failed, skipped = report.Skipped },
-        exitCode = report.ExitCode
-    };
+    public static DoctorJsonReport Json(DoctorReport report) => new(
+        report.Results.Select(r => new DoctorJsonCheck(r.Id, r.Status.ToString().ToLowerInvariant(), r.Summary,
+            r.Verified, r.NotVerified, r.Findings, r.Hint, r.Reason)).ToList(),
+        new DoctorJsonSummary(report.Passed, report.Warnings, report.Failed, report.Skipped),
+        report.ExitCode);
 
     private static string Label(DoctorStatus status) => status switch
     {
@@ -52,3 +41,13 @@ internal static class DoctorRenderer
         _ => "SKIP"
     };
 }
+
+/// <summary><c>qca doctor --output json</c>: every check, the counts and the exit code.</summary>
+internal sealed record DoctorJsonReport(List<DoctorJsonCheck> Checks, DoctorJsonSummary Summary, int ExitCode);
+
+/// <summary>One check of <see cref="DoctorJsonReport"/>; <c>status</c> is <c>pass|warn|fail|skipped</c>.</summary>
+internal sealed record DoctorJsonCheck(string Id, string Status, string Summary, IReadOnlyList<string> Verified,
+    IReadOnlyList<string> NotVerified, IReadOnlyList<string> Findings, string? Hint, string? Reason);
+
+/// <summary>The counts of <see cref="DoctorJsonReport"/>.</summary>
+internal sealed record DoctorJsonSummary(int Passed, int Warnings, int Failed, int Skipped);

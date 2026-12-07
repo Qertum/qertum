@@ -9,30 +9,30 @@ public sealed class CaSettings
     public int Id { get; set; } = 1;
 
     /// <summary>Organization name (O) embedded in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? OrganizationName { get; set; }
 
     /// <summary>Organizational unit (OU) embedded in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? OrganizationalUnit { get; set; }
 
     /// <summary>Two-letter ISO country code (C) embedded in the CA subject DN.</summary>
-    [MaxLength(2)]
+    [StringLength(2)]
     public string? Country { get; set; }
 
     /// <summary>State or province (ST) embedded in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? State { get; set; }
 
     /// <summary>Locality (L) embedded in the CA subject DN.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? Locality { get; set; }
 
     /// <summary>
     /// Full URL for the CRL distribution point, e.g. https://ca.example.com/crl.
     /// If set, it is embedded in issued certificates as a CDP extension.
     /// </summary>
-    [MaxLength(2000)]
+    [StringLength(2000)]
     [Url]
     public string? CrlDistributionPoint { get; set; }
 
@@ -41,7 +41,7 @@ public sealed class CaSettings
     /// If set, it is embedded in issued certificates as an Authority Information Access extension,
     /// which is what makes a relying party check status there instead of downloading the whole CRL.
     /// </summary>
-    [MaxLength(2000)]
+    [StringLength(2000)]
     [Url]
     public string? OcspResponderUrl { get; set; }
 
@@ -140,7 +140,7 @@ public sealed class CaSettings
     /// are rejected even when an entry covers them. dns-01 is not governed by this list: it queries only the
     /// resolvers in <c>Acme:Dns01:Resolvers</c>.
     /// </summary>
-    [MaxLength(4000)]
+    [StringLength(4000)]
     public string? AcmeChallengeAllowedNetworksJson { get; set; }
 
     /// <summary>
@@ -163,7 +163,7 @@ public sealed class CaSettings
     /// (and <see cref="DeltaCrlEnabled"/> is true), it is embedded in the full CRL as a Freshest CRL
     /// extension (RFC 5280 §5.2.6), which is what tells a delta-aware client where to look.
     /// </summary>
-    [MaxLength(2000)]
+    [StringLength(2000)]
     [Url]
     public string? CrlDeltaDistributionPoint { get; set; }
 
@@ -215,7 +215,7 @@ public sealed class CaSettings
     /// order is filed under. Defaults to <c>"WebServer"</c>. Changing it changes what policy governs
     /// ACME issuance, so the settings save requires <c>policies.publish</c>.
     /// </summary>
-    [MaxLength(50)]
+    [StringLength(50)]
     public string AcmeTemplateTypeKey { get; set; } = "WebServer";
 
     /// <summary>
@@ -223,7 +223,7 @@ public sealed class CaSettings
     /// enrollment is filed under. Defaults to <c>"WebServer"</c>. Changing it changes what policy
     /// governs EST issuance, so the settings save requires <c>policies.publish</c>.
     /// </summary>
-    [MaxLength(50)]
+    [StringLength(50)]
     public string EstTemplateTypeKey { get; set; } = "WebServer";
 
     /// <summary>

@@ -20,7 +20,7 @@ public sealed class ApprovalMiddleware(RequestDelegate next)
     public async Task InvokeAsync(
         HttpContext context, IApprovalService approvals, CertificateRequestDbContext db,
         IIdentityClaimsMapper claims, IAuthorizationService authorization,
-        IAuditLogService auditLog, IWebhookService webhooks, ILogger<ApprovalMiddleware> logger)
+        IAuditLogService auditLog, INotificationPublisher webhooks, ILogger<ApprovalMiddleware> logger)
     {
         if (context.GetEndpoint() is not RouteEndpoint endpoint
             || ApprovalRoutes.Find(context.Request.Method, endpoint.RoutePattern.RawText) is not { } entry)

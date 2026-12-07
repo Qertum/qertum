@@ -17,7 +17,7 @@ public sealed class PagePolicyGatingTests
     [InlineData(typeof(Settings))]
     [InlineData(typeof(Templates))]
     [InlineData(typeof(TemplateEditor))]
-    [InlineData(typeof(Qertum.Web.Components.Pages.Webhooks))]
+    [InlineData(typeof(Qertum.Web.Components.Pages.Notifications))]
     [InlineData(typeof(Onboarding))]
     [InlineData(typeof(AcmeOrders))]
     [InlineData(typeof(AcmeOrderView))]
@@ -46,11 +46,11 @@ public sealed class PagePolicyGatingTests
     }
 
     [Fact]
-    public void WebhookDestinationPolicyPanel_IsVisibleOnlyInsideAdminViewOnSettings()
+    public void WebhookDestinationPolicyPanel_IsVisibleOnlyInsideAdminViewOnNotifications()
     {
         Assert.Matches("(?s)<AuthorizeView Roles=\"admin\">\\s*<WebhookDestinationPolicyPanel\\s*/>\\s*</AuthorizeView>",
-            PageSource("Settings.razor"));
-        Assert.DoesNotContain("<WebhookDestinationPolicyPanel", PageSource("Webhooks.razor"), StringComparison.Ordinal);
+            PageSource("Notifications.razor"));
+        Assert.DoesNotContain("<WebhookDestinationPolicyPanel", PageSource("Settings.razor"), StringComparison.Ordinal);
     }
 
     [Fact]

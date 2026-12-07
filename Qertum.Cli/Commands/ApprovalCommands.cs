@@ -160,7 +160,7 @@ internal static class ApprovalCommands
             {
                 var updated = await CliApi.CreateClient(session).SetTwoPersonApprovalAsync(enabled, ct);
                 var state = updated.RequireTwoPersonApproval ? "on" : "off";
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { twoPersonApproval = state });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new TwoPersonApprovalOutput(state));
                 Console.WriteLine($"two-person approval is now {state}");
                 return 0;
             }, "changing two-person approval needs the admin role");

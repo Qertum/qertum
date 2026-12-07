@@ -4,19 +4,33 @@ namespace Qertum.Tests.Dashboard;
 
 public sealed partial class AttentionServiceTests
 {
-    private static Webhook Hook(string name) => new()
+    private static NotificationSubscription Hook(string name)
     {
-        Id = Guid.NewGuid(),
-        Name = name,
-        Url = "https://receiver.example.com/hook",
-        CreatedAtUtc = NowUtc.AddDays(-30),
-        UpdatedAtUtc = NowUtc.AddDays(-30)
-    };
+        var id = new NotificationSubscriptionId(Guid.NewGuid());
+        return new()
+        {
+            Id = id,
+            Name = name,
+            CreatedAtUtc = NowUtc.AddDays(-30),
+            UpdatedAtUtc = NowUtc.AddDays(-30),
+            Targets =
+            [
+                new WebhookTarget
+                {
+                    Id = new NotificationTargetId(Guid.NewGuid()), SubscriptionId = id,
+                    Url = "https://receiver.example.com/hook",
+                    CreatedAtUtc = NowUtc.AddDays(-30), UpdatedAtUtc = NowUtc.AddDays(-30)
+                }
+            ]
+        };
+    }
 
-    private static WebhookDelivery Delivery(Webhook hook, string status, DateTime createdAtUtc, string? error = null) => new()
+    private static NotificationDelivery Delivery(NotificationSubscription hook, string status, DateTime createdAtUtc, string? error = null) => new()
     {
         Id = Guid.NewGuid(),
-        WebhookId = hook.Id,
+        SubscriptionId = hook.Id,
+        TargetId = hook.Targets[0].Id,
+        Channel = NotificationChannelKind.Webhook,
         EventType = "Issued",
         Payload = """{"secret-looking":"payload"}""",
         ResolvedUrl = "https://receiver.example.com/hook?cn=private.example.com",
@@ -34,8 +48,8 @@ public sealed partial class AttentionServiceTests
         await using var scope = await AttentionTestDb.CreateAsync(ct);
         var ops = Hook("ops-alerts");
         var siem = Hook("siem");
-        scope.Db.Webhooks.AddRange(ops, siem);
-        scope.Db.WebhookDeliveries.AddRange(
+        scope.Db.NotificationSubscriptions.AddRange(ops, siem);
+        scope.Db.NotificationDeliveries.AddRange(
             Delivery(ops, "Failed", NowUtc.AddDays(-3), "HTTP 500"),
             Delivery(ops, "Failed", NowUtc.AddDays(-1), "HTTP 502 Bad Gateway"),
             Delivery(siem, "Failed", NowUtc.AddDays(-2), "Connection refused"),
@@ -62,8 +76,8 @@ public sealed partial class AttentionServiceTests
         var ct = TestContext.Current.CancellationToken;
         await using var scope = await AttentionTestDb.CreateAsync(ct);
         var hook = Hook("ops-alerts");
-        scope.Db.Webhooks.Add(hook);
-        scope.Db.WebhookDeliveries.Add(Delivery(hook, "Failed", NowUtc.AddDays(-1), "HTTP 500"));
+        scope.Db.NotificationSubscriptions.Add(hook);
+        scope.Db.NotificationDeliveries.Add(Delivery(hook, "Failed", NowUtc.AddDays(-1), "HTTP 500"));
         await scope.Db.SaveChangesAsync(ct);
 
         var report = await scope.CreateService(Clock).GetReportAsync(AttentionAccessFor.Everything, ct);
@@ -81,8 +95,8 @@ public sealed partial class AttentionServiceTests
         var interceptor = new RecordingCommandInterceptor();
         await using var scope = await AttentionTestDb.CreateAsync(ct, interceptor);
         var hook = Hook("ops-alerts");
-        scope.Db.Webhooks.Add(hook);
-        scope.Db.WebhookDeliveries.Add(Delivery(hook, "Failed", NowUtc.AddDays(-1), "HTTP 500"));
+        scope.Db.NotificationSubscriptions.Add(hook);
+        scope.Db.NotificationDeliveries.Add(Delivery(hook, "Failed", NowUtc.AddDays(-1), "HTTP 500"));
         await scope.Db.SaveChangesAsync(ct);
         interceptor.Commands.Clear();
 
@@ -90,6 +104,6 @@ public sealed partial class AttentionServiceTests
 
         Assert.DoesNotContain(report.Items, i => i.Kind == AttentionKind.FailedWebhookDeliveries);
         Assert.Contains(AttentionKind.FailedWebhookDeliveries, report.WithheldKinds);
-        Assert.DoesNotContain(interceptor.Commands, c => c.Contains("WebhookDeliveries", StringComparison.Ordinal));
+        Assert.DoesNotContain(interceptor.Commands, c => c.Contains("NotificationDeliveries", StringComparison.Ordinal));
     }
 }

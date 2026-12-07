@@ -1,0 +1,528 @@
+@page "/notifications"
+@using Qertum.Services
+@using System.Text.Json
+@attribute [Authorize(Policy = AppPermissions.SettingsEdit)]
+@inject CertificateRequestsApiClient CertificateRequestsApiClient
+@inject NavigationManager Nav
+
+<PageTitle>Notifications — Qertum</PageTitle>
+
+<PageHeader>
+    <Heading>Notifi<em>cations</em></Heading>
+    <Subtitle>Deliver certificate, settings, template, policy, issuer, approval and key-access events to webhooks and email.</Subtitle>
+    <Actions>
+        <button class="btn btn-primary" data-test="new-subscription" @onclick="OpenCreate">
+            <span class="bi bi-plus-lg me-1"></span> New subscription
+        </button>
+    </Actions>
+</PageHeader>
+
+<Notification Message="@notification" Type="@notificationType" OnDismiss="@(() => notification = null)" />
+
+<div class="page-tabs" role="tablist" aria-label="Notification channels">
+    @foreach (var (key, label, icon) in Tabs)
+    {
+        <button type="button" role="tab" id="notifications-tab-@key"
+                class="page-tab @(activeTab == key ? "active" : "")"
+                aria-selected="@(activeTab == key ? "true" : "false")"
+                aria-controls="notifications-panel"
+                @onclick="() => SelectTab(key)">
+            <span class="bi @icon" aria-hidden="true"></span>
+            <span>@label</span>
+        </button>
+    }
+</div>
+
+<div id="notifications-panel" role="tabpanel" aria-labelledby="notifications-tab-@activeTab" class="mt-3">
+    @if (activeTab == "subscriptions")
+    {
+        @if (subscriptions is null)
+        {
+            <LoadingState Text="Loading subscriptions…" />
+        }
+        else if (subscriptions.Count == 0)
+        {
+            <EmptyState Icon="bi-bell" Title="No subscriptions" Message="A subscription picks an event family and delivers it to webhooks, email or both.">
+                <button class="btn btn-primary mt-3" @onclick="OpenCreate">
+                    <span class="bi bi-plus-lg me-1"></span> New subscription
+                </button>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="form-card form-card-full table-card animate-in">
+                <table class="table-dashboard">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Family</th>
+                            <th>Events</th>
+                            <th>Channels</th>
+                            <th>Enabled</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in subscriptions)
+                        {
+                            <tr>
+                                <td><div class="cell-title">@s.Name</div></td>
+                                <td>@s.Family</td>
+                                <td>@FormatEvents(s.EventsJson)</td>
+                                <td>
+                                    @foreach (var t in s.Targets)
+                                    {
+                                        <span class="badge @(t.IsEnabled ? "badge-info" : "badge-neutral") badge-sm me-1" data-test="channel-badge"
+                                              title="@DescribeTarget(t)">@t.Channel.ToString().ToLowerInvariant()</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (s.IsEnabled)
+                                    {
+                                        <span class="badge badge-success badge-sm">enabled</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-neutral badge-sm">disabled</span>
+                                    }
+                                </td>
+                                <td class="cell-actions">
+                                    <button class="btn-outline-detail me-2" disabled="@(testing == s.Id)" @onclick="() => SendTestAsync(s)">
+                                        <span class="bi bi-send me-1"></span> Test
+                                    </button>
+                                    <button class="btn-outline-detail me-2" @onclick="() => OpenEdit(s)">
+                                        <span class="bi bi-pencil-fill me-1"></span> Edit
+                                    </button>
+                                    <button class="btn btn-sm btn-danger-soft" disabled="@(deleting == s.Id)" @onclick="() => confirmDelete = s">
+                                        <span class="bi bi-trash3-fill me-1"></span> Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <AutomationSnippets Operations="[AutomationOperation.Notifications]" />
+    }
+
+    @if (activeTab == "webhook")
+    {
+        <NotificationDeliveryHistory Channel="NotificationChannelKind.Webhook" SubscriptionNames="SubscriptionNames" />
+        <AuthorizeView Roles="admin">
+            <WebhookDestinationPolicyPanel />
+        </AuthorizeView>
+    }
+
+    @if (activeTab == "email")
+    {
+        @if (EmailStatus is { Available: false } unavailable)
+        {
+            <div class="form-card animate-in" data-test="email-unavailable">
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <span class="bi bi-envelope-slash form-section-icon orange" aria-hidden="true"></span>
+                        Email is not configured
+                    </div>
+                    <div class="form-section-body">
+                        <div class="form-help">
+                            @unavailable.Reason The operator sets the SMTP server in the API service's and the queue consumer's
+                            environment: <code>Notifications__Email__Smtp__Host</code>, <code>Notifications__Email__Smtp__Port</code>,
+                            <code>Notifications__Email__Smtp__Security</code>, <code>Notifications__Email__Smtp__Username</code>,
+                            <code>Notifications__Email__Smtp__Password</code> and <code>Notifications__Email__Smtp__FromAddress</code>,
+                            then restarts them.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (EmailStatus is { PlainText: true })
+        {
+            <div class="alert alert-warning text-sm" role="alert" data-test="smtp-plaintext-warning">
+                <span class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></span>
+                SMTP is not encrypted on this server: notification mail and the SMTP credentials cross the network in clear text.
+            </div>
+        }
+
+        <NotificationDeliveryHistory Channel="NotificationChannelKind.Email" SubscriptionNames="SubscriptionNames" />
+    }
+</div>
+
+@if (showForm)
+{
+    <ConfirmDialog Title="@(editingId.HasValue ? "Edit subscription" : "New subscription")" Icon="bi-bell" TestId="notification"
+                   ConfirmLabel="@(editingId.HasValue ? "Save changes" : "Create subscription")"
+                   MaxWidthPx="620" AlignTop="true" Busy="saving" OnConfirm="SaveAsync" OnCancel="CloseForm">
+        @if (!string.IsNullOrWhiteSpace(formError))
+        {
+            <div class="alert alert-danger text-sm">
+                <span class="bi bi-exclamation-triangle-fill me-2"></span>@formError
+            </div>
+        }
+
+        <div class="mb-3">
+            <label class="form-label section-label" for="notification-name">Name</label>
+            <input id="notification-name" type="text" class="form-control form-control-glass" placeholder="e.g. Expiry alerts"
+                   maxlength="200" data-test="name" @bind="formName" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label section-label" for="notification-family">Event family</label>
+            <select id="notification-family" class="form-select form-control-glass" data-test="family" value="@formFamily" @onchange="OnFamilyChanged">
+                @foreach (var family in Families)
+                {
+                    <option value="@family">@family</option>
+                }
+            </select>
+            <div class="form-help mt-2">The family and events are chosen once; every channel below receives them.</div>
+        </div>
+
+        @if (FamilyEvents.Count > 1)
+        {
+            <div class="mb-3">
+                <label class="form-label section-label">Events</label>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var ev in FamilyEvents)
+                    {
+                        var selected = formEvents.Contains(ev);
+                        <button type="button" class="chip @(selected ? "chip-selected" : null)" @onclick="() => ToggleEvent(ev)">@ev</button>
+                    }
+                </div>
+                <div class="form-help mt-2">None selected means every event in this family, including ones added later.</div>
+            </div>
+        }
+
+        <div class="mb-3 d-flex align-items-center gap-3">
+            <label class="form-label mb-0 section-label" for="notification-enabled">Enabled</label>
+            <div class="form-check form-switch mb-0">
+                <input id="notification-enabled" class="form-check-input" type="checkbox" @bind="formEnabled" />
+            </div>
+        </div>
+
+        <label class="form-label section-label">Channels</label>
+        @foreach (var target in formTargets)
+        {
+            <div class="form-card notification-target mb-3" data-test="target-@target.Channel.ToString().ToLowerInvariant()">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <strong>
+                        <span class="bi @(target.Channel == NotificationChannelKind.Email ? "bi-envelope" : "bi-broadcast") me-1" aria-hidden="true"></span>
+                        @(target.Channel == NotificationChannelKind.Email ? "Email" : "Webhook")
+                    </strong>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" aria-label="Target enabled" @bind="target.IsEnabled" />
+                        </div>
+                        <button type="button" class="btn btn-sm btn-danger-soft" aria-label="Remove this target" @onclick="() => formTargets.Remove(target)">
+                            <span class="bi bi-x-lg" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </div>
+
+                @if (target.Channel == NotificationChannelKind.Webhook)
+                {
+                    <input type="text" class="form-control form-control-glass mb-2" placeholder="https://example.com/webhook?e={event}" maxlength="2000"
+                           aria-label="Webhook URL" data-test="webhook-url" @bind="target.Url" />
+                    <div class="form-help mb-2">
+                        Optional placeholders: <code>@string.Join(", ", FamilyPlaceholders.Select(p => "{" + p + "}"))</code>.
+                        Query parameters are not covered by the <code>X-Webhook-Signature</code> HMAC, which signs the body.
+                    </div>
+                    <input type="password" class="form-control form-control-glass" aria-label="Signing secret"
+                           placeholder="@(target.HasSecret ? "•••••••• (leave blank to keep, type to replace)" : "Optional HMAC-SHA256 signing secret")"
+                           @bind="target.Secret" />
+                }
+                else
+                {
+                    <textarea class="form-control form-control-glass" rows="3" aria-label="Email recipients, one per line"
+                              placeholder="pki-team@example.com" data-test="email-recipients" @bind="target.Recipients"></textarea>
+                    <div class="form-help mt-1">One address per line, up to 20. Recipients do not see each other.</div>
+                    @if (formFamily == WebhookEventFamily.Notice)
+                    {
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" id="contact-@target.Key" data-test="include-contact" @bind="target.IncludeContact" />
+                            <label class="form-check-label" for="contact-@target.Key">Also send to the certificate's contact</label>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
+        <div class="d-flex gap-2 mb-2">
+            <button type="button" class="btn-outline-detail" data-test="add-webhook" @onclick="() => AddTarget(NotificationChannelKind.Webhook)">
+                <span class="bi bi-plus-lg me-1"></span> Add webhook
+            </button>
+            @if (EmailStatus is { Available: true })
+            {
+                <button type="button" class="btn-outline-detail" data-test="add-email" @onclick="() => AddTarget(NotificationChannelKind.Email)">
+                    <span class="bi bi-plus-lg me-1"></span> Add email
+                </button>
+            }
+        </div>
+    </ConfirmDialog>
+}
+
+@if (confirmDelete is not null)
+{
+    <ConfirmDialog Tone="ConfirmDialogTone.Danger" Title="Delete subscription" MaxWidthPx="440"
+                   ConfirmLabel="Delete" ConfirmIcon="bi-trash3-fill"
+                   OnConfirm="DeleteConfirmedAsync" OnCancel="@(() => confirmDelete = null)">
+        <p>
+            Delete <strong class="confirm-dialog-emphasis">@confirmDelete.Name</strong> and its targets? Pending deliveries are discarded.
+        </p>
+    </ConfirmDialog>
+}
+
+@code {
+    private static readonly (string Key, string Label, string Icon)[] Tabs =
+    [
+        ("subscriptions", "Subscriptions", "bi-bell"),
+        ("webhook", "Webhook", "bi-broadcast"),
+        ("email", "Email", "bi-envelope")
+    ];
+
+    private static readonly WebhookEventFamily[] Families = Enum.GetValues<WebhookEventFamily>();
+
+    [SupplyParameterFromQuery(Name = "tab")]
+    public string? Tab { get; set; }
+
+    private string activeTab = "subscriptions";
+    private List<NotificationSubscription>? subscriptions;
+    private IReadOnlyList<NotificationChannelStatus> channels = [];
+    private string? notification;
+    private string notificationType = "success";
+    private NotificationSubscriptionId? deleting;
+    private NotificationSubscriptionId? testing;
+    private NotificationSubscription? confirmDelete;
+
+    private bool showForm;
+    private bool saving;
+    private string? formError;
+    private NotificationSubscriptionId? editingId;
+    private string formName = string.Empty;
+    private WebhookEventFamily formFamily = WebhookEventFamily.CertificateRequest;
+    private HashSet<string> formEvents = [];
+    private bool formEnabled = true;
+    private List<TargetForm> formTargets = [];
+
+    /// <summary>One target being edited; <see cref="Id"/> null for a new one.</summary>
+    private sealed class TargetForm
+    {
+        public Guid Key { get; } = Guid.NewGuid();
+        public Guid? Id { get; init; }
+        public NotificationChannelKind Channel { get; init; }
+        public bool IsEnabled { get; set; } = true;
+        public string Url { get; set; } = string.Empty;
+        public string? Secret { get; set; }
+        public bool HasSecret { get; init; }
+        public string Recipients { get; set; } = string.Empty;
+        public bool IncludeContact { get; set; }
+    }
+
+    private NotificationChannelStatus? EmailStatus => channels.FirstOrDefault(c => c.Kind == NotificationChannelKind.Email);
+
+    private IReadOnlyDictionary<NotificationSubscriptionId, string> SubscriptionNames =>
+        (subscriptions ?? []).ToDictionary(s => s.Id, s => s.Name);
+
+    private IReadOnlyList<string> FamilyEvents =>
+        [.. WellKnownWebhookEvents.EventsFor(formFamily).OrderBy(e => e, StringComparer.Ordinal)];
+
+    private IEnumerable<string> FamilyPlaceholders =>
+        WebhookEventFields.All(formFamily).OrderBy(f => f, StringComparer.Ordinal);
+
+    protected override void OnParametersSet() =>
+        activeTab = Tabs.Any(t => t.Key == Tab) ? Tab! : Tabs[0].Key;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            channels = await CertificateRequestsApiClient.GetNotificationChannelsAsync();
+            subscriptions = (await CertificateRequestsApiClient.GetNotificationSubscriptionsAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            subscriptions ??= [];
+            notification = ex.WithCorrelationId($"Failed to load notifications: {ex.Message}");
+            notificationType = "danger";
+        }
+    }
+
+    private void SelectTab(string key)
+    {
+        activeTab = key;
+        // Replace rather than push, so switching tabs does not fill the back button's history.
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("tab", key), replace: true);
+    }
+
+    private void OpenCreate()
+    {
+        editingId = null;
+        formName = string.Empty;
+        formFamily = WebhookEventFamily.CertificateRequest;
+        formEvents = [];
+        formEnabled = true;
+        formTargets = [];
+        formError = null;
+        showForm = true;
+    }
+
+    private void OpenEdit(NotificationSubscription s)
+    {
+        editingId = s.Id;
+        formName = s.Name;
+        formFamily = s.Family;
+        formEvents = ParseEvents(s.EventsJson);
+        formEnabled = s.IsEnabled;
+        formTargets = s.Targets.Select(t => t switch
+        {
+            WebhookTarget w => new TargetForm { Id = w.Id.Value, Channel = NotificationChannelKind.Webhook, IsEnabled = w.IsEnabled, Url = w.Url, HasSecret = w.HasSecret },
+            EmailTarget e => new TargetForm { Id = e.Id.Value, Channel = NotificationChannelKind.Email, IsEnabled = e.IsEnabled, Recipients = string.Join("\n", e.Recipients), IncludeContact = e.IncludeCertificateContact },
+            _ => new TargetForm { Id = t.Id.Value, Channel = t.Channel, IsEnabled = t.IsEnabled }
+        }).ToList();
+        formError = null;
+        showForm = true;
+    }
+
+    private void CloseForm()
+    {
+        showForm = false;
+        formError = null;
+    }
+
+    private void AddTarget(NotificationChannelKind channel) => formTargets.Add(new TargetForm { Channel = channel });
+
+    private void ToggleEvent(string ev)
+    {
+        if (!formEvents.Remove(ev))
+            formEvents.Add(ev);
+    }
+
+    private void OnFamilyChanged(ChangeEventArgs args)
+    {
+        formFamily = Enum.Parse<WebhookEventFamily>(args.Value?.ToString() ?? nameof(WebhookEventFamily.CertificateRequest));
+        // A subset from the previous family would never match; the contact exists only in the Notice family.
+        formEvents.Clear();
+        if (formFamily != WebhookEventFamily.Notice)
+            foreach (var target in formTargets) target.IncludeContact = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        formError = null;
+        if (string.IsNullOrWhiteSpace(formName)) { formError = "Name is required."; return; }
+        if (formTargets.Count == 0) { formError = "Add at least one webhook or email target."; return; }
+
+        var request = new SaveNotificationSubscriptionRequest
+        {
+            Name = formName.Trim(),
+            Family = formFamily,
+            // An empty selection is the whole family, not an error.
+            EventsJson = JsonSerializer.Serialize(formEvents.OrderBy(e => e, StringComparer.Ordinal).ToArray()),
+            IsEnabled = formEnabled,
+            Targets = formTargets.Select(t => t.Channel == NotificationChannelKind.Email
+                ? (SaveNotificationTargetRequest)new SaveEmailTargetRequest
+                {
+                    Id = t.Id, IsEnabled = t.IsEnabled, IncludeCertificateContact = t.IncludeContact,
+                    Recipients = [.. t.Recipients.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
+                }
+                // An empty secret field on an existing webhook keeps the stored one (null), never clears it.
+                : new SaveWebhookTargetRequest { Id = t.Id, IsEnabled = t.IsEnabled, Url = t.Url.Trim(), Secret = string.IsNullOrEmpty(t.Secret) ? null : t.Secret })
+                .ToList()
+        };
+
+        saving = true;
+        try
+        {
+            if (editingId is { } id)
+            {
+                await CertificateRequestsApiClient.UpdateNotificationSubscriptionAsync(id, request);
+                notification = $"Subscription '{request.Name}' updated.";
+            }
+            else
+            {
+                await CertificateRequestsApiClient.CreateNotificationSubscriptionAsync(request);
+                notification = $"Subscription '{request.Name}' created.";
+            }
+            notificationType = "success";
+            showForm = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            formError = ex.WithCorrelationId(ex.Message);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task SendTestAsync(NotificationSubscription s)
+    {
+        testing = s.Id;
+        try
+        {
+            var queued = await CertificateRequestsApiClient.SendNotificationTestAsync(s.Id);
+            notification = queued == 0
+                ? $"Nothing sent: '{s.Name}' or all its targets are disabled."
+                : $"Test sent to {queued} target{(queued == 1 ? "" : "s")} of '{s.Name}'. The channel tabs show the result.";
+            notificationType = queued == 0 ? "warning" : "success";
+        }
+        catch (Exception ex)
+        {
+            notification = ex.WithCorrelationId($"Test failed: {ex.Message}");
+            notificationType = "danger";
+        }
+        finally
+        {
+            testing = null;
+        }
+    }
+
+    private async Task DeleteConfirmedAsync()
+    {
+        if (confirmDelete is null) return;
+        var target = confirmDelete;
+        confirmDelete = null;
+        deleting = target.Id;
+        try
+        {
+            await CertificateRequestsApiClient.DeleteNotificationSubscriptionAsync(target.Id);
+            notification = $"Subscription '{target.Name}' deleted.";
+            notificationType = "success";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            notification = ex.WithCorrelationId($"Failed to delete: {ex.Message}");
+            notificationType = "danger";
+        }
+        finally
+        {
+            deleting = null;
+        }
+    }
+
+    private static string DescribeTarget(NotificationTarget t) => t switch
+    {
+        WebhookTarget w => Uri.TryCreate(w.Url, UriKind.Absolute, out var u) ? u.Host : "webhook",
+        EmailTarget e => $"{e.Recipients.Count} recipient{(e.Recipients.Count == 1 ? "" : "s")}",
+        _ => t.Channel.ToString()
+    };
+
+    private static HashSet<string> ParseEvents(string? eventsJson)
+    {
+        if (string.IsNullOrEmpty(eventsJson)) return [];
+        try { return [.. JsonSerializer.Deserialize<string[]>(eventsJson) ?? []]; }
+        catch (JsonException) { return []; }
+    }
+
+    private static string FormatEvents(string? eventsJson)
+    {
+        var events = ParseEvents(eventsJson);
+        // An empty subset is the whole family, not "no events".
+        return events.Count == 0 ? "all" : string.Join(", ", events.Order(StringComparer.Ordinal));
+    }
+}

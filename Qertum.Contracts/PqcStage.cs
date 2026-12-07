@@ -6,7 +6,7 @@ namespace Qertum.Services;
 /// Stored and serialized as the name. Compliant algorithms (PQC, hybrid, composite, ML-KEM) are
 /// allowed at every stage.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<PqcStage>))]
 public enum PqcStage
 {
     /// <summary>Classical keys are allowed and nothing is recorded.</summary>

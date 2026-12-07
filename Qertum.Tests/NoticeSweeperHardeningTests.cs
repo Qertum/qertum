@@ -9,18 +9,13 @@ public sealed class NoticeSweeperHardeningTests
 {
     private static async Task SubscribeAsync(NoticeTestHost host)
     {
-        host.Db.Webhooks.Add(new Webhook
-        {
-            Id = Guid.NewGuid(), Name = "notices", Url = "https://hooks.contoso.local/notices", Family = WebhookEventFamily.Notice,
-            EventsJson = "[]", IsEnabled = true, CreatedAtUtc = host.Now, UpdatedAtUtc = host.Now
-        });
-        await host.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(host.Db, WebhookEventFamily.Notice, "https://hooks.contoso.local/notices", "[]", ct: TestContext.Current.CancellationToken);
     }
 
     private static Task<int> DeliveriesAsync(NoticeTestHost host) =>
-        host.Db.WebhookDeliveries.AsNoTracking().CountAsync(TestContext.Current.CancellationToken);
+        host.Db.NotificationDeliveries.AsNoTracking().CountAsync(TestContext.Current.CancellationToken);
 
-    // ── The real WebhookService swallows failures; the sweeper must still know ─────────────────────
+    // ── The real NotificationService swallows failures; the sweeper must still know ─────────────────────
 
     [Fact]
     public async Task ARealWebhookFailure_LeavesTheNoticeUnqueued_AndTheNextSweepDeliversExactlyOnce()
@@ -30,8 +25,8 @@ public sealed class NoticeSweeperHardeningTests
         await SubscribeAsync(host);
         await host.IssuedAsync("a.contoso.local", validInDays: 10);
         var ddl = await host.Db.Database.SqlQueryRaw<string>(
-            "SELECT sql AS Value FROM sqlite_master WHERE type = 'table' AND name = 'WebhookDeliveries'").SingleAsync(ct);
-        await host.Db.Database.ExecuteSqlRawAsync("DROP TABLE WebhookDeliveries", ct);   // the delivery store is down
+            "SELECT sql AS Value FROM sqlite_master WHERE type = 'table' AND name = 'NotificationDeliveries'").SingleAsync(ct);
+        await host.Db.Database.ExecuteSqlRawAsync("DROP TABLE NotificationDeliveries", ct);   // the delivery store is down
 
         await Assert.ThrowsAnyAsync<Exception>(() => host.SweepAsync());
 
@@ -54,7 +49,7 @@ public sealed class NoticeSweeperHardeningTests
 
         await host.SweepAsync();
 
-        var delivery = await host.Db.WebhookDeliveries.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        var delivery = await host.Db.NotificationDeliveries.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(WellKnownWebhookEvents.CertificateExpiring, delivery.EventType);
         Assert.Contains("ops@contoso.local", delivery.Payload);
     }

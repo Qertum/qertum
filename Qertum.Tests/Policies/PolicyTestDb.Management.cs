@@ -5,6 +5,6 @@ namespace Qertum.Tests.Policies;
 
 internal sealed partial class PolicyTestDb
 {
-    public IssuancePolicyManagementService CreateManagementService(IWebhookService? webhooks = null) =>
+    public IssuancePolicyManagementService CreateManagementService(INotificationPublisher? webhooks = null) =>
         new(Db, Audit, webhooks ?? CreateWebhookService());
 }

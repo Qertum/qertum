@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>Where an issuer sits in the hierarchy.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<IssuerKind>))]
 public enum IssuerKind
 {
     /// <summary>Self-signed trust anchor.</summary>
@@ -14,7 +14,7 @@ public enum IssuerKind
 }
 
 /// <summary>Whether this server holds the issuer's private key.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<IssuerKeyCustody>))]
 public enum IssuerKeyCustody
 {
     /// <summary>The key is on this server, encrypted with the Data Protection key ring, and signs here.</summary>
@@ -25,7 +25,7 @@ public enum IssuerKeyCustody
 }
 
 /// <summary>Issuer lifecycle state, stored as its name.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<IssuerStatus>))]
 public enum IssuerStatus
 {
     /// <summary>Key and request file exist; waiting for the signed certificate to be installed.</summary>

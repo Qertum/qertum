@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Qertum.Services;
 
 /// <summary>Which classical family an exception admits.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<PqcExceptionFamily>))]
 public enum PqcExceptionFamily
 {
     /// <summary>RSA keys.</summary>
@@ -24,11 +24,11 @@ public sealed class PqcException
     public PqcExceptionId Id { get; set; } = new(Guid.NewGuid());
 
     /// <summary>Template <c>TypeKey</c> the exception applies to.</summary>
-    [Required, MaxLength(50)]
+    [Required, StringLength(50)]
     public string TemplateTypeKey { get; set; } = "";
 
     /// <summary>Exact DNS name or DNS suffix; matches like the policy engine's allowed DNS suffixes.</summary>
-    [Required, MaxLength(253)]
+    [Required, StringLength(253)]
     public string NamePattern { get; set; } = "";
 
     /// <summary>The classical family admitted.</summary>
@@ -38,22 +38,22 @@ public sealed class PqcException
     public DateTime ExpiresAtUtc { get; set; }
 
     /// <summary>Why the exception was granted.</summary>
-    [Required, MaxLength(500)]
+    [Required, StringLength(500)]
     public string Reason { get; set; } = "";
 
     /// <summary>Stable <c>sub</c> of the granting admin.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? GrantedBySubject { get; set; }
 
     /// <summary>Display name of the granting admin.</summary>
-    [Required, MaxLength(200)]
+    [Required, StringLength(200)]
     public string GrantedBy { get; set; } = "";
 
     /// <summary>When it was granted.</summary>
     public DateTime CreatedAtUtc { get; set; }
 
     /// <summary>Display name of the revoking admin; null while not revoked.</summary>
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? RevokedBy { get; set; }
 
     /// <summary>When it was revoked; null while not revoked.</summary>

@@ -108,11 +108,12 @@ public sealed class RestoreUsabilityChecker(
         }
 
         var webhookId = await FirstIdAsync(
-            $"SELECT CAST(\"Id\" AS TEXT) AS Value FROM \"Webhooks\" WHERE \"Secret\" LIKE '{ProtectedPrefix}%' LIMIT 1", ct);
+            $"SELECT CAST(\"Id\" AS TEXT) AS Value FROM \"NotificationTargets\" WHERE \"Secret\" LIKE '{ProtectedPrefix}%' LIMIT 1", ct);
         if (webhookId is { } hook)
         {
-            var typed = new WebhookId(hook);
-            var secret = await db.Webhooks.AsNoTracking().Where(w => w.Id == typed).Select(w => w.Secret).FirstOrDefaultAsync(ct);
+            var typed = new NotificationTargetId(hook);
+            var secret = await db.NotificationTargets.OfType<WebhookTarget>().AsNoTracking()
+                .Where(w => w.Id == typed).Select(w => w.Secret).FirstOrDefaultAsync(ct);
             return !string.IsNullOrEmpty(secret)
                 ? new(KeyRingCheck, RestoreCheckOutcome.Pass, "decrypted a stored webhook secret")
                 : new(KeyRingCheck, RestoreCheckOutcome.Fail, "a stored webhook secret cannot be decrypted with the restored key ring");

@@ -9,7 +9,6 @@ namespace Qertum.Cli.Commands;
 /// <summary><c>qca issuers</c>: list and inspect issuers, run the intermediate ceremony, publish an offline root's CRL.</summary>
 internal static class IssuerCommands
 {
-    private static readonly JsonSerializerOptions FileJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     // Shared by the parser and BuildCreateRequest so both see the same option instances.
     private static readonly Option<string> NameOption = new("--name") { Description = "Unique issuer name (required, at most 200 characters).", Required = true };
@@ -208,7 +207,7 @@ internal static class IssuerCommands
             if (created.RequestFile is { } file)
             {
                 var path = r.GetValue(RequestFileOption) ?? $"{SafeFileName(created.Issuer.Name)}.request.json";
-                await File.WriteAllTextAsync(path, JsonSerializer.Serialize(file, FileJson), ct);
+                await File.WriteAllTextAsync(path, JsonSerializer.Serialize(file, CliJson.PrintInfo<IntermediateRequestFile>()), ct);
                 foreach (var line in NextSteps(created.Issuer.Id, path)) Console.WriteLine(line);
             }
             return 0;
@@ -225,7 +224,7 @@ internal static class IssuerCommands
             if (renewed.RequestFile is { } file)
             {
                 var path = r.GetValue(RequestFileOption) ?? $"{SafeFileName(renewed.Issuer.Name)}.renewal.request.json";
-                await File.WriteAllTextAsync(path, JsonSerializer.Serialize(file, FileJson), ct);
+                await File.WriteAllTextAsync(path, JsonSerializer.Serialize(file, CliJson.PrintInfo<IntermediateRequestFile>()), ct);
                 foreach (var line in NextSteps(renewed.Issuer.Id, path)) Console.WriteLine(line);
                 Console.WriteLine("At install the new intermediate takes the old one's place; until then a still-active old one keeps issuing.");
             }
@@ -237,7 +236,7 @@ internal static class IssuerCommands
         Sub("request", RequestHelp, async (r, api, ct) =>
         {
             var file = await api.GetIntermediateRequestFileAsync(new IssuerId(r.GetValue(requestId)), ct);
-            var json = JsonSerializer.Serialize(file, FileJson);
+            var json = JsonSerializer.Serialize(file, CliJson.PrintInfo<IntermediateRequestFile>());
             if (r.GetValue(requestOut) is { } path) await File.WriteAllTextAsync(path, json, ct);
             else Console.WriteLine(json);
             return 0;

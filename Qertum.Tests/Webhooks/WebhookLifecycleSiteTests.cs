@@ -10,23 +10,12 @@ public sealed class WebhookLifecycleSiteTests
 
     private static async Task SeedHookAsync(PolicyTestDb harness, WebhookEventFamily family, CancellationToken ct)
     {
-        harness.Db.Webhooks.Add(new Webhook
-        {
-            Id = new WebhookId(Guid.NewGuid()),
-            Name = $"hook-{family}",
-            Url = "https://h.invalid/hook",
-            Family = family,
-            EventsJson = "[]",
-            IsEnabled = true,
-            CreatedAtUtc = DateTime.UtcNow,
-            UpdatedAtUtc = DateTime.UtcNow
-        });
-        await harness.Db.SaveChangesAsync(ct);
+        await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(harness.Db, family, "https://h.invalid/hook", "[]", ct: ct);
         harness.Db.ChangeTracker.Clear();
     }
 
     private static async Task<List<string>> EventTypesAsync(PolicyTestDb harness, CancellationToken ct) =>
-        await harness.Db.WebhookDeliveries.AsNoTracking().Select(d => d.EventType).ToListAsync(ct);
+        await harness.Db.NotificationDeliveries.AsNoTracking().Select(d => d.EventType).ToListAsync(ct);
 
     private static CertificateTemplate NewTemplate(string name, string typeKey) => new()
     {
@@ -77,7 +66,7 @@ public sealed class WebhookLifecycleSiteTests
         var template = await harness.Db.CertificateTemplates.AsNoTracking().FirstAsync(t => t.TypeKey == "WebServer", ct);
         await harness.CreateTemplateService().SetIssuancePolicyAsync(template.Id, policy.Id, Actor, ct);
 
-        var delivery = await harness.Db.WebhookDeliveries.AsNoTracking().SingleAsync(ct);
+        var delivery = await harness.Db.NotificationDeliveries.AsNoTracking().SingleAsync(ct);
         Assert.Equal("TemplatePolicyChanged", delivery.EventType);
         Assert.Contains(((Guid)policy.Id).ToString(), delivery.Payload);
     }
@@ -122,7 +111,7 @@ public sealed class WebhookLifecycleSiteTests
         settings.ExpiringSoonDays = 42;
         await requests.SetupOrUpdateSettingsAsync(settings, Actor, ct);
 
-        var delivery = await harness.Db.WebhookDeliveries.AsNoTracking().SingleAsync(ct);
+        var delivery = await harness.Db.NotificationDeliveries.AsNoTracking().SingleAsync(ct);
         Assert.Equal("SettingsUpdated", delivery.EventType);
         Assert.Contains("\"family\":\"Settings\"", delivery.Payload);
         Assert.Contains(Actor, delivery.Payload);
@@ -161,8 +150,8 @@ public sealed class WebhookLifecycleSiteTests
         await SeedHookAsync(harness, WebhookEventFamily.Template, ct);
 
         // Break the enqueue at the database rather than with a throwing test double: the non-fatal
-        // guarantee lives inside WebhookService, so this exercises the real implementation's catch.
-        await harness.Db.Database.ExecuteSqlRawAsync("DROP TABLE WebhookDeliveries;", ct);
+        // guarantee lives inside NotificationService, so this exercises the real implementation's catch.
+        await harness.Db.Database.ExecuteSqlRawAsync("DROP TABLE NotificationDeliveries;", ct);
 
         var created = await harness.CreateTemplateService().CreateAsync(NewTemplate("Still Saved", "StillSaved"), Actor, ct);
 

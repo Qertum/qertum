@@ -284,14 +284,16 @@
     {
         if (requestFile is null) return;
         var json = JsonSerializer.SerializeToUtf8Bytes(requestFile, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
-        await JS.InvokeVoidAsync("downloadFile", RequestFileName, "application/json", Convert.ToBase64String(json));
+        if (!await JS.DownloadFileAsync(RequestFileName, "application/json", json))
+            error = FileDownload.Refused;
     }
 
     private async Task DownloadCsrAsync()
     {
         if (requestFile is null) return;
         var pem = System.Text.Encoding.UTF8.GetBytes(requestFile.CsrPem);
-        await JS.InvokeVoidAsync("downloadFile", CsrFileName, "application/x-pem-file", Convert.ToBase64String(pem));
+        if (!await JS.DownloadFileAsync(CsrFileName, "application/x-pem-file", pem))
+            error = FileDownload.Refused;
     }
 
     private async Task ReadPemAsync(InputFileChangeEventArgs e, Action<string> assign)

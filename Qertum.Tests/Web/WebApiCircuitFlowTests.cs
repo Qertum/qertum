@@ -202,18 +202,19 @@ public sealed class WebApiCircuitFlowTests
         {
             user = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim("sub", subject)], CookieAuthenticationDefaults.AuthenticationScheme));
-            NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+            NotifyAuthenticationStateChanged(Current());
             return user;
         }
 
         public void SetAnonymous()
         {
             user = new ClaimsPrincipal(new ClaimsIdentity());
-            NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+            NotifyAuthenticationStateChanged(Current());
         }
 
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(user));
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Current();
+
+        private Task<AuthenticationState> Current() => Task.FromResult(new AuthenticationState(user));
     }
 
     private sealed class SubjectRecordingTransport : HttpMessageHandler

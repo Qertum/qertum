@@ -46,6 +46,8 @@ internal static class CliRoot
         rootCommand.Options.Add(tokenOption);
         rootCommand.Options.Add(outputOption);
 
+        rootCommand.Subcommands.Add(VersionCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+
         rootCommand.Subcommands.Add(AuthCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(CaCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(BulkCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
@@ -56,6 +58,7 @@ internal static class CliRoot
         rootCommand.Subcommands.Add(NoticeCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(RequestsCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(AuditCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        rootCommand.Subcommands.Add(NotificationCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(WebhookCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(AcmeCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(PolicyCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));

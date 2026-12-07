@@ -41,6 +41,15 @@ public sealed class Base64UrlTextTests
     }
 
     [Fact]
+    public void Decode_RefusesUnusedBitsThatAreNotZero()
+    {
+        // "AQ" is the one encoding of the byte 1. "AR" carries the same byte with a set bit in the
+        // four bits no byte uses: two texts for one value, so a second spelling of a signed input.
+        Assert.Throws<FormatException>(() => Base64UrlText.Decode("AR"));
+        Assert.Throws<FormatException>(() => Base64UrlText.Decode("AR=="));
+    }
+
+    [Fact]
     public void EncodeThenDecode_RoundTrips()
     {
         var bytes = new byte[256];

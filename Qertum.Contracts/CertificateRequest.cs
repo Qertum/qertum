@@ -170,6 +170,15 @@ public sealed class CertificateRequest
     public int? ValidityDays { get; set; }
 
     /// <summary>
+    /// Validity in days the request gets when it is issued: <see cref="ValidityDays"/>, else its template's
+    /// default, else the CA-wide default. Filled by the API for list and detail responses while the request
+    /// has no certificate yet (<see cref="ValidFrom"/> null); once issued, <see cref="ValidFrom"/> and
+    /// <see cref="ValidTo"/> say what it got. Not stored, never accepted from a client.
+    /// </summary>
+    [NotMapped]
+    public int? EffectiveValidityDays { get; set; }
+
+    /// <summary>
     /// The published <see cref="IssuancePolicyVersion"/> that most recently allowed this request, or
     /// null when the request is not governed by a policy. Written by the issuance pipeline only.
     /// </summary>

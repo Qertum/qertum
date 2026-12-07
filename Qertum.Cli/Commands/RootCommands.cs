@@ -108,8 +108,8 @@ internal static class RootCommands
 
         cmd.SetAction(result => Run(() =>
         {
-            var file = JsonSerializer.Deserialize<IntermediateRequestFile>(File.ReadAllText(result.GetValue(request)!),
-                           new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            var file = JsonSerializer.Deserialize(File.ReadAllText(result.GetValue(request)!),
+                           ApiJsonContext.Default.IntermediateRequestFile)
                        ?? throw new InvalidOperationException("The request file is empty.");
             var root = new OfflineRoot(result.GetValue(dir)!, TimeProvider.System);
             var preview = root.Preview(file);

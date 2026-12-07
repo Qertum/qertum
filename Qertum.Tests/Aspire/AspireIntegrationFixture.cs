@@ -30,8 +30,10 @@ public sealed class AspireIntegrationFixture : IAsyncLifetime
         // repository, so the identity provider seeds them only when asked and deletes them on any
         // start where they are not. The ask lives here rather than in AppHost.cs so a plain
         // `dotnet run --project Qertum.AppHost` does not create them either.
+        // Looked up by name and capability, not by resource class: Aspire 17's AddDotnetProject makes a
+        // DotnetProjectResource, which is not the ProjectResource AddProject<T> made.
         var identityService = appBuilder.Resources
-            .OfType<ProjectResource>()
+            .OfType<IResourceWithEnvironment>()
             .Single(r => r.Name == "identityservice");
         appBuilder.CreateResourceBuilder(identityService)
             .WithEnvironment("IdentityService__SeedTestClients", "true");

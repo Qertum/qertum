@@ -11,7 +11,6 @@ namespace Qertum.Cli.Doctor.Checks;
 /// </summary>
 internal sealed class ServerReportsCheck : IDoctorCheck
 {
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public string Id => "server-reports";
 
@@ -34,7 +33,7 @@ internal sealed class ServerReportsCheck : IDoctorCheck
         AttentionReport? report;
         try
         {
-            report = JsonSerializer.Deserialize<AttentionReport>(response.Body, Web);
+            report = JsonSerializer.Deserialize(response.Body, ApiJsonContext.Default.AttentionReport);
         }
         catch (JsonException)
         {

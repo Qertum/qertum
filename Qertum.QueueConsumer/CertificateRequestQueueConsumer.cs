@@ -105,7 +105,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
                         logger.LogWarning(
                             "Retrying certificate {CertificateRequestId} (attempt {Attempt}/{Max}) after {BackoffSeconds}s back-off.",
                             nextRequest.Id, attempt + 1, MaxRetries, backoff.TotalSeconds);
-                        await Task.Delay(backoff, stoppingToken);
+                        await Task.Delay(backoff, _clock, stoppingToken);
                     }
 
                     try
@@ -145,7 +145,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
                             await certificateRequestService.SetupOrUpdateSettingsAsync(settings, "queue-consumer", stoppingToken);
                         }
 
-                        await Task.Delay(_processingDelay, stoppingToken);
+                        await Task.Delay(_processingDelay, _clock, stoppingToken);
                         await certificateRequestService.MarkAsIssuedAsync(
                             nextRequest.Id, generatedCert, "queue-consumer", stoppingToken);
 
@@ -223,7 +223,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
                         logger.LogError(rejectEx,
                             "Failed to reject stuck request {CertificateRequestId}.",
                             nextRequest.Id);
-                        await Task.Delay(_failureDelay, stoppingToken);
+                        await Task.Delay(_failureDelay, _clock, stoppingToken);
                     }
                 }
             }
@@ -258,7 +258,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
             {
                 _operations?.Revocations.Add(1, new KeyValuePair<string, object?>("outcome", "error"));
                 logger.LogError(ex, "Error processing pending revocation; will retry on next cycle.");
-                await Task.Delay(_failureDelay, stoppingToken);
+                await Task.Delay(_failureDelay, _clock, stoppingToken);
             }
 
             // ── Idle wait (no work found) ─────────────────────────────────────────
@@ -272,7 +272,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
                     // Task.WhenAny returns as soon as either channel task resolves (which can
                     // happen before the timeout when the token is cancelled asynchronously).
                     await Task.WhenAny(
-                        Task.Delay(_idleDelay, idleCts.Token),
+                        Task.Delay(_idleDelay, _clock, idleCts.Token),
                         approvalQueue.WaitToReadAsync(idleCts.Token).AsTask(),
                         revocationQueue.WaitToReadAsync(idleCts.Token).AsTask());
                 }

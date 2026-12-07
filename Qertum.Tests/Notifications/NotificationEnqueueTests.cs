@@ -4,28 +4,57 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Qertum.Services;
 using Qertum.Tests.Policies;
 
-namespace Qertum.Tests.Webhooks;
+namespace Qertum.Tests.Notifications;
 
-public sealed class WebhookEnqueueTests
+public sealed class NotificationEnqueueTests
 {
-    private static async Task<WebhookId> SeedAsync(
+    private static async Task<NotificationSubscriptionId> SeedAsync(
         PolicyTestDb harness, WebhookEventFamily family, string eventsJson, string url,
         bool isEnabled = true, CancellationToken ct = default)
     {
-        var id = new WebhookId(Guid.NewGuid());
-        harness.Db.Webhooks.Add(new Webhook
-        {
-            Id = id, Name = $"hook-{family}", Url = url, Family = family,
-            EventsJson = eventsJson, IsEnabled = isEnabled,
-            CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow
-        });
-        await harness.Db.SaveChangesAsync(ct);
-        harness.Db.ChangeTracker.Clear();
-        return id;
+        var (subscription, _) = await Notifications.NotificationSeed.WebhookSubscriptionAsync(
+            harness.Db, family, url, eventsJson, subscriptionEnabled: isEnabled, ct: ct);
+        return subscription.Id;
     }
 
-    private static WebhookService Service(PolicyTestDb harness) =>
-        new(harness.Db, NullLogger<WebhookService>.Instance);
+    private static NotificationService Service(PolicyTestDb harness) =>
+        new(harness.Db, harness.Audit, NullLogger<NotificationService>.Instance);
+
+    [Fact]
+    public async Task DisabledTargetGetsNoRowAndDisabledSubscriptionGetsNone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = await PolicyTestDb.CreateAsync(ct);
+        await NotificationSeed.WebhookSubscriptionAsync(harness.Db, WebhookEventFamily.Template, "https://h.invalid/off-target",
+            targetEnabled: false, ct: ct);
+        await NotificationSeed.WebhookSubscriptionAsync(harness.Db, WebhookEventFamily.Template, "https://h.invalid/off-sub",
+            subscriptionEnabled: false, ct: ct);
+
+        await Service(harness).EnqueueEventAsync(
+            new WebhookEvent(WellKnownWebhookEvents.TemplateDeleted, Guid.NewGuid(), "WebServer"), ct);
+
+        Assert.Empty(await harness.Db.NotificationDeliveries.ToListAsync(ct));
+    }
+
+    [Fact]
+    public async Task OneRowPerEnabledTargetOfAMatchingSubscription()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = await PolicyTestDb.CreateAsync(ct);
+        var (subscription, first) = await NotificationSeed.WebhookSubscriptionAsync(harness.Db, WebhookEventFamily.Template,
+            "https://h.invalid/a/{resourceName}", ct: ct);
+        var second = await NotificationSeed.AddWebhookTargetAsync(harness.Db, subscription, "https://h.invalid/b", ct);
+        await NotificationSeed.AddWebhookTargetAsync(harness.Db, subscription, "https://h.invalid/off", ct, isEnabled: false);
+
+        await Service(harness).EnqueueEventAsync(
+            new WebhookEvent(WellKnownWebhookEvents.TemplateDeleted, Guid.NewGuid(), "WebServer"), ct);
+
+        var rows = await harness.Db.NotificationDeliveries.ToListAsync(ct);
+        Assert.Equal(2, rows.Count);
+        Assert.Single(rows.Select(r => r.Payload).Distinct());
+        Assert.Equal("https://h.invalid/a/WebServer", Assert.Single(rows, r => r.TargetId == first.Id).ResolvedUrl);
+        Assert.Equal("https://h.invalid/b", Assert.Single(rows, r => r.TargetId == second.Id).ResolvedUrl);
+    }
 
     [Fact]
     public async Task EmptyEventsJsonSubscribesToTheWholeFamily()
@@ -37,7 +66,7 @@ public sealed class WebhookEnqueueTests
         await Service(harness).EnqueueEventAsync(
             new WebhookEvent(WellKnownWebhookEvents.TemplateDeleted, Guid.NewGuid(), "WebServer"), ct);
 
-        var delivery = await harness.Db.WebhookDeliveries.SingleAsync(ct);
+        var delivery = await harness.Db.NotificationDeliveries.SingleAsync(ct);
         Assert.Equal("TemplateDeleted", delivery.EventType);
     }
 
@@ -50,10 +79,10 @@ public sealed class WebhookEnqueueTests
 
         var service = Service(harness);
         await service.EnqueueEventAsync(new WebhookEvent(WellKnownWebhookEvents.TemplateCreated, Guid.NewGuid(), "A"), ct);
-        Assert.Empty(await harness.Db.WebhookDeliveries.ToListAsync(ct));
+        Assert.Empty(await harness.Db.NotificationDeliveries.ToListAsync(ct));
 
         await service.EnqueueEventAsync(new WebhookEvent(WellKnownWebhookEvents.TemplateDeleted, Guid.NewGuid(), "A"), ct);
-        Assert.Single(await harness.Db.WebhookDeliveries.ToListAsync(ct));
+        Assert.Single(await harness.Db.NotificationDeliveries.ToListAsync(ct));
     }
 
     [Fact]
@@ -66,7 +95,7 @@ public sealed class WebhookEnqueueTests
         await Service(harness).EnqueueEventAsync(
             new WebhookEvent(WellKnownWebhookEvents.Issued, Guid.NewGuid(), "cert.example.com"), ct);
 
-        Assert.Empty(await harness.Db.WebhookDeliveries.ToListAsync(ct));
+        Assert.Empty(await harness.Db.NotificationDeliveries.ToListAsync(ct));
     }
 
     [Fact]
@@ -79,7 +108,7 @@ public sealed class WebhookEnqueueTests
         await Service(harness).EnqueueEventAsync(
             new WebhookEvent(WellKnownWebhookEvents.IssuancePolicyPublished, Guid.NewGuid(), "strict"), ct);
 
-        Assert.Empty(await harness.Db.WebhookDeliveries.ToListAsync(ct));
+        Assert.Empty(await harness.Db.NotificationDeliveries.ToListAsync(ct));
     }
 
     [Fact]
@@ -101,7 +130,7 @@ public sealed class WebhookEnqueueTests
                 ["versionStatus"] = "Published"
             }), ct);
 
-        var delivery = await harness.Db.WebhookDeliveries.SingleAsync(ct);
+        var delivery = await harness.Db.NotificationDeliveries.SingleAsync(ct);
         using var doc = JsonDocument.Parse(delivery.Payload);
         var root = doc.RootElement;
 
@@ -128,7 +157,7 @@ public sealed class WebhookEnqueueTests
                 ["commonName"] = "belongs-to-another-family"
             }), ct);
 
-        var delivery = await harness.Db.WebhookDeliveries.SingleAsync(ct);
+        var delivery = await harness.Db.NotificationDeliveries.SingleAsync(ct);
         Assert.Contains("WebServer", delivery.Payload);
         Assert.DoesNotContain("BEGIN PRIVATE KEY", delivery.Payload);
         Assert.DoesNotContain("belongs-to-another-family", delivery.Payload);
@@ -148,7 +177,7 @@ public sealed class WebhookEnqueueTests
             PerformedBy: "bob",
             Fields: new Dictionary<string, string?> { ["publicKeyThumbprint"] = "abc123" }), ct);
 
-        var delivery = await harness.Db.WebhookDeliveries.SingleAsync(ct);
+        var delivery = await harness.Db.NotificationDeliveries.SingleAsync(ct);
 
         Assert.Null(delivery.ResourceId);
         Assert.Null(delivery.ResourceName);
@@ -175,7 +204,7 @@ public sealed class WebhookEnqueueTests
             WellKnownWebhookEvents.Issued, Guid.NewGuid(), "web.example.com",
             Fields: new Dictionary<string, string?> { ["commonName"] = "web.example.com" }), ct);
 
-        var resolved = await harness.Db.WebhookDeliveries
+        var resolved = await harness.Db.NotificationDeliveries
             .Select(d => d.ResolvedUrl).OrderBy(u => u).ToListAsync(ct);
 
         Assert.Equal(
@@ -192,6 +221,6 @@ public sealed class WebhookEnqueueTests
 
         await Service(harness).EnqueueEventAsync(new WebhookEvent("NotAnEvent", Guid.NewGuid(), "x"), ct);
 
-        Assert.Empty(await harness.Db.WebhookDeliveries.ToListAsync(ct));
+        Assert.Empty(await harness.Db.NotificationDeliveries.ToListAsync(ct));
     }
 }

@@ -1,0 +1,16 @@
+@inject CertificateRequestsApiClient Api
+
+<a class="env-version" href="about">@(version is null ? "Version unavailable" : $"v{version.Version}")</a>
+
+@code {
+    private ServerVersionResponse? version;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { version = await Api.GetServerVersionAsync(); }
+        catch (HttpRequestException) { }
+        catch (ApiProblemException) { }
+        catch (OperationCanceledException) { }
+        catch (System.Text.Json.JsonException) { }
+    }
+}

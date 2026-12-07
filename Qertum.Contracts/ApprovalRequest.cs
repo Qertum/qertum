@@ -1,7 +1,7 @@
 namespace Qertum.Services;
 
 /// <summary>Where a two-person approval stands. Stored and serialized as its name.</summary>
-[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ApprovalStatus>))]
 public enum ApprovalStatus
 {
     /// <summary>Waiting for a second administrator.</summary>

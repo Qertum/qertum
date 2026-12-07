@@ -24,7 +24,7 @@ public readonly record struct NoticeSweepResult(int Resolved, int Raised, int Qu
 public sealed class NoticeSweeper(
     CertificateRequestDbContext db,
     IAuditLogService auditLog,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     IOptions<NoticesOptions> options,
     TimeProvider? timeProvider = null)
 {

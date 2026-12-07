@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Qertum.Cli.Api;
 
 namespace Qertum.Cli.Auth;
 
@@ -9,8 +10,6 @@ internal static class TokenCache
         "Qertum");
 
     private static readonly string CacheFile = Path.Combine(CacheDir, "cli-session.json");
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     // The file holds a live access token and a refresh token: owner only, whatever the umask says.
     private const UnixFileMode OwnerFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -24,7 +23,7 @@ internal static class TokenCache
         try
         {
             using var fs = File.OpenRead(path);
-            return JsonSerializer.Deserialize<CachedSession>(fs);
+            return JsonSerializer.Deserialize(fs, CliFileJsonContext.Default.CachedSession);
         }
         catch
         {
@@ -52,7 +51,7 @@ internal static class TokenCache
             Directory.CreateDirectory(directory);
         }
         using var fs = new FileStream(path, options);
-        JsonSerializer.Serialize(fs, session, JsonOptions);
+        JsonSerializer.Serialize(fs, session, CliFileJsonContext.Default.CachedSession);
     }
 
     public static void Clear()

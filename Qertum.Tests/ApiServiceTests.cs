@@ -103,7 +103,7 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
 /// </summary>
 public sealed class ApiServiceTests
 {
-    internal static WebApplicationFactory<ApiServiceProgram> CreateFactory()
+    internal static WebApplicationFactory<ApiServiceProgram> CreateFactory(Action<IServiceCollection>? configureServices = null)
     {
         var database = SharedInMemoryDatabase.Create();
         return ConfiguredFactory.Create<ApiServiceProgram>(builder =>
@@ -122,6 +122,7 @@ public sealed class ApiServiceTests
                 // Replace the real CertificateGenerator with a stub so the approval guard
                 // does not block tests that run without actual CA files on disk.
                 services.AddSingleton<ICertificateGenerator>(new InitializedCertificateGeneratorStub());
+                configureServices?.Invoke(services);
             });
         });
     }

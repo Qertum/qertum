@@ -6,7 +6,7 @@ namespace Qertum.Services;
 /// The kind of resource a webhook event is about. A <see cref="Webhook"/> subscribes to exactly one
 /// family; the family also decides which fields the delivery body and URL placeholders may carry.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<WebhookEventFamily>))]
 public enum WebhookEventFamily
 {
     /// <summary>Certificate request lifecycle: creation through issuance, revocation and deletion.</summary>

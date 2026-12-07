@@ -462,8 +462,8 @@ public sealed class IntermediateRenewalTests
         var webhooks = new NullWebhooks();
         await using var host = new IssuerApiHost(services =>
         {
-            services.RemoveAll<IWebhookService>();
-            services.AddSingleton<IWebhookService>(webhooks);
+            services.RemoveAll<INotificationPublisher>();
+            services.AddSingleton<INotificationPublisher>(webhooks);
         });
         var root = await OnlineRootAsync(host);
         var old = await OnlineIntermediateAsync(host, root.Id);

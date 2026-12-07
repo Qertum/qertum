@@ -5,12 +5,13 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Qertum.QueueConsumer;
 using Qertum.Services;
 using Qertum.Services.Webhooks;
 
-namespace Qertum.Tests;
+namespace Qertum.Tests.Notifications;
 
 // Records each request the fake HTTP endpoint receives, and lets the test decide the
 // response per-request without needing a live HTTP server.
@@ -34,7 +35,7 @@ file sealed class RecordingHandler(Func<int, HttpStatusCode> responder) : HttpMe
     }
 }
 
-public sealed class WebhookDeliveryServiceTests
+public sealed class NotificationDeliveryServiceTests
 {
     [Fact]
     public async Task SuccessfulDelivery_MarksDeliveredAndSignsPayload()
@@ -43,7 +44,7 @@ public sealed class WebhookDeliveryServiceTests
         await using var scope = await WebhookTestScope.CreateAsync();
 
         var webhook = await scope.SeedWebhookAsync(secret: "top-secret");
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id, payload: """{"event":"Issued"}""");
+        var delivery = await scope.SeedDeliveryAsync(webhook, payload: """{"event":"Issued"}""");
 
         var handler = new RecordingHandler(_ => HttpStatusCode.OK);
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -69,7 +70,7 @@ public sealed class WebhookDeliveryServiceTests
         await using var scope = await WebhookTestScope.CreateAsync();
 
         var webhook = await scope.SeedWebhookAsync(secret: null);
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id);
+        var delivery = await scope.SeedDeliveryAsync(webhook);
 
         var handler = new RecordingHandler(_ => HttpStatusCode.OK);
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -85,7 +86,7 @@ public sealed class WebhookDeliveryServiceTests
         await using var scope = await WebhookTestScope.CreateAsync();
 
         var webhook = await scope.SeedWebhookAsync();
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id);
+        var delivery = await scope.SeedDeliveryAsync(webhook);
 
         var before = DateTime.UtcNow;
         var handler = new RecordingHandler(_ => HttpStatusCode.InternalServerError);
@@ -107,7 +108,7 @@ public sealed class WebhookDeliveryServiceTests
 
         var webhook = await scope.SeedWebhookAsync();
         // Already failed 4 times; this poll's failure is the 5th (MaxRetries) attempt.
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id, attemptCount: 4);
+        var delivery = await scope.SeedDeliveryAsync(webhook, attemptCount: 4);
 
         var handler = new RecordingHandler(_ => HttpStatusCode.InternalServerError);
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -128,13 +129,13 @@ public sealed class WebhookDeliveryServiceTests
 
         var webhook = await scope.SeedWebhookAsync();
         // One poll handles every due row, so each delivery is seeded just before its own poll.
-        var delivered = await scope.SeedDeliveryAsync(webhook.Id);
+        var delivered = await scope.SeedDeliveryAsync(webhook);
         await scope.RunOnePollAsync(new RecordingHandler(_ => HttpStatusCode.OK), delivered.Id, ct, metrics);
 
-        var retrying = await scope.SeedDeliveryAsync(webhook.Id);
+        var retrying = await scope.SeedDeliveryAsync(webhook);
         await scope.RunOnePollAsync(new RecordingHandler(_ => HttpStatusCode.InternalServerError), retrying.Id, ct, metrics);
 
-        var failing = await scope.SeedDeliveryAsync(webhook.Id, attemptCount: 4);
+        var failing = await scope.SeedDeliveryAsync(webhook, attemptCount: 4);
         await scope.RunOnePollAsync(new RecordingHandler(_ => HttpStatusCode.InternalServerError), failing.Id, ct, metrics);
 
         Assert.Equal(1, recorder.Sum("ca.webhook.deliveries", ("outcome", "delivered")));
@@ -152,7 +153,7 @@ public sealed class WebhookDeliveryServiceTests
         using var metrics = new OperationsMetrics(meters);
 
         var webhook = await scope.SeedWebhookAsync(isEnabled: false);
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id);
+        var delivery = await scope.SeedDeliveryAsync(webhook);
 
         await scope.RunOnePollAsync(new RecordingHandler(_ => HttpStatusCode.OK), delivery.Id, ct, metrics);
 
@@ -166,7 +167,7 @@ public sealed class WebhookDeliveryServiceTests
         await using var scope = await WebhookTestScope.CreateAsync();
 
         var webhook = await scope.SeedWebhookAsync(isEnabled: false);
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id);
+        var delivery = await scope.SeedDeliveryAsync(webhook);
 
         var handler = new RecordingHandler(_ => HttpStatusCode.OK);
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -183,7 +184,7 @@ public sealed class WebhookDeliveryServiceTests
         var ct = TestContext.Current.CancellationToken;
         await using var scope = await WebhookTestScope.CreateAsync();
         var webhook = await scope.SeedWebhookAsync(url: "http://127.0.0.1/private");
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id, resolvedUrl: "https://hook.invalid/event/issued");
+        var delivery = await scope.SeedDeliveryAsync(webhook, resolvedUrl: "https://hook.invalid/event/issued");
         var handler = new RecordingHandler(_ => HttpStatusCode.OK);
 
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -203,7 +204,7 @@ public sealed class WebhookDeliveryServiceTests
         var ct = TestContext.Current.CancellationToken;
         await using var scope = await WebhookTestScope.CreateAsync();
         var webhook = await scope.SeedWebhookAsync();
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id, resolvedUrl: resolvedUrl);
+        var delivery = await scope.SeedDeliveryAsync(webhook, resolvedUrl: resolvedUrl);
         var handler = new RecordingHandler(_ => HttpStatusCode.OK);
 
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -224,7 +225,7 @@ public sealed class WebhookDeliveryServiceTests
         var resolvedUrl = WebhookUrlTemplate.Resolve(template,
             new Dictionary<string, string?> { ["resourceName"] = new string('y', 256) });
         var webhook = await scope.SeedWebhookAsync(url: template);
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id, resolvedUrl: resolvedUrl);
+        var delivery = await scope.SeedDeliveryAsync(webhook, resolvedUrl: resolvedUrl);
         var handler = new RecordingHandler(_ => HttpStatusCode.OK);
 
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -241,7 +242,7 @@ public sealed class WebhookDeliveryServiceTests
         var ct = TestContext.Current.CancellationToken;
         await using var scope = await WebhookTestScope.CreateAsync();
         var webhook = await scope.SeedWebhookAsync();
-        var delivery = await scope.SeedDeliveryAsync(webhook.Id);
+        var delivery = await scope.SeedDeliveryAsync(webhook);
         var handler = new RecordingHandler(_ => HttpStatusCode.InternalServerError);
 
         await scope.RunOnePollAsync(handler, delivery.Id, ct);
@@ -256,7 +257,7 @@ public sealed class WebhookDeliveryServiceTests
         Assert.Equal("Pending", result.Status);
     }
 
-    // Wraps a SQLite-backed WebhookDeliveryService: seeds rows through one DbContext,
+    // Wraps a SQLite-backed NotificationDeliveryService: seeds rows through one DbContext,
     // drives one poll cycle of the real service (via the inherited
     // BackgroundService.StartAsync/StopAsync) concurrently with polling reads from
     // another, and reads results back through a fresh DbContext (matching the real
@@ -267,6 +268,204 @@ public sealed class WebhookDeliveryServiceTests
     // and concurrent access goes through SQLite's normal cross-connection locking
     // instead of two DbContexts racing to use a single native connection handle
     // (which throws "database is locked" under the polling in RunOnePollAsync below).
+    private sealed class FixedSender(NotificationSendResult result, NotificationChannelKind kind = NotificationChannelKind.Webhook)
+        : INotificationSender
+    {
+        public NotificationChannelKind Kind => kind;
+
+        public Task<NotificationSendResult> SendAsync(NotificationDelivery delivery, NotificationTarget target,
+            CancellationToken cancellationToken) => Task.FromResult(result);
+    }
+
+    [Fact]
+    public async Task RetryAfterLongerThanBackoffIsHonoured()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var delivery = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+
+        await scope.RunOnePollAsync([new FixedSender(new NotificationSendResult.Retry("HTTP 429", TimeSpan.FromHours(2)))],
+            delivery.Id, ct);
+
+        var result = await scope.GetDeliveryAsync(delivery.Id, ct);
+        Assert.Equal("Pending", result.Status);
+        Assert.Equal(1, result.AttemptCount);
+        Assert.Equal("HTTP 429", result.LastErrorMessage);
+        Assert.True(result.NextAttemptAfterUtc >= DateTime.UtcNow.AddHours(2).AddMinutes(-1));
+    }
+
+    [Fact]
+    public async Task PermanentResultFailsAtOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var delivery = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+
+        await scope.RunOnePollAsync([new FixedSender(new NotificationSendResult.Permanent("channel_not_found"))], delivery.Id, ct);
+
+        var result = await scope.GetDeliveryAsync(delivery.Id, ct);
+        Assert.Equal("Failed", result.Status);
+        Assert.Equal(1, result.AttemptCount);
+        Assert.Equal("channel_not_found", result.LastErrorMessage);
+    }
+
+    [Fact]
+    public async Task DeliveredWithANoteRecordsTheNote()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var delivery = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+
+        await scope.RunOnePollAsync([new FixedSender(new NotificationSendResult.Delivered("Rejected: x@example.test"))], delivery.Id, ct);
+
+        var result = await scope.GetDeliveryAsync(delivery.Id, ct);
+        Assert.Equal("Delivered", result.Status);
+        Assert.Equal("Rejected: x@example.test", result.LastErrorMessage);
+    }
+
+    [Fact]
+    public async Task DuplicateSenderKindFailsStartup()
+    {
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var ok = new FixedSender(new NotificationSendResult.Delivered());
+
+        var error = Assert.Throws<InvalidOperationException>(() => scope.CreateService([ok, ok]));
+        Assert.Contains("Webhook", error.Message);
+    }
+
+    [Fact]
+    public async Task MetricsCarryTheChannelTag()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var meters = MetricsRecorder.CreateMeterFactory();
+        using var recorder = new MetricsRecorder(meters, OperationsMetrics.MeterName);
+        using var metrics = new OperationsMetrics(meters);
+        var delivery = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+
+        await scope.RunOnePollAsync(new RecordingHandler(_ => HttpStatusCode.OK), delivery.Id, ct, metrics);
+
+        Assert.Equal(1, recorder.Sum("ca.webhook.deliveries", ("outcome", "delivered"), ("channel", "webhook")));
+    }
+
+    private sealed class ThrowingSender(Exception exception, NotificationChannelKind kind) : INotificationSender
+    {
+        public NotificationChannelKind Kind => kind;
+
+        public Task<NotificationSendResult> SendAsync(NotificationDelivery delivery, NotificationTarget target,
+            CancellationToken cancellationToken) => throw exception;
+    }
+
+    private sealed class ListLogger : ILogger<NotificationDeliveryService>
+    {
+        public List<string> Lines { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (Lines) Lines.Add(formatter(state, exception) + " " + exception?.Message);
+        }
+    }
+
+    [Fact]
+    public async Task ASenderThatThrowsCountsAsARetryAndTheRestOfTheBatchIsSaved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var webhook = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+        var email = await scope.SeedEmailDeliveryAsync();
+
+        await scope.RunOnePollAsync(
+            [new FixedSender(new NotificationSendResult.Delivered()),
+             new ThrowingSender(new InvalidOperationException("TLS handshake failed"), NotificationChannelKind.Email)],
+            email.Id, ct);
+
+        Assert.Equal("Delivered", (await scope.GetDeliveryAsync(webhook.Id, ct)).Status);
+        var failed = await scope.GetDeliveryAsync(email.Id, ct);
+        Assert.Equal(("Pending", 1, "TLS handshake failed"), (failed.Status, failed.AttemptCount, failed.LastErrorMessage));
+    }
+
+    [Fact]
+    public async Task TheLogCarriesTheLogTextNeverTheStoredReason()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var delivery = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+        var logger = new ListLogger();
+
+        await scope.RunOnePollAsync(
+            [new FixedSender(new NotificationSendResult.Permanent("Rejected: gone@example.com", "Rejected: 1 recipient(s)"))],
+            delivery.Id, ct, logger: logger);
+
+        Assert.Equal("Rejected: gone@example.com", (await scope.GetDeliveryAsync(delivery.Id, ct)).LastErrorMessage);
+        Assert.DoesNotContain(logger.Lines, l => l.Contains("gone@example.com", StringComparison.Ordinal));
+        Assert.Contains(logger.Lines, l => l.Contains("Rejected: 1 recipient(s)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ADisabledTargetInAnEnabledSubscriptionFailsWithoutAnAttempt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var delivery = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync(targetEnabled: false));
+        var handler = new RecordingHandler(_ => HttpStatusCode.OK);
+
+        await scope.RunOnePollAsync(handler, delivery.Id, ct);
+
+        var result = await scope.GetDeliveryAsync(delivery.Id, ct);
+        Assert.Equal(("Failed", 0, "Webhook is disabled."), (result.Status, result.AttemptCount, result.LastErrorMessage));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task AnEmailRowIsRefusedInEmailTerms()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var delivery = await scope.SeedEmailDeliveryAsync(targetEnabled: false);
+
+        await scope.RunOnePollAsync([new FixedSender(new NotificationSendResult.Delivered(), NotificationChannelKind.Email)], delivery.Id, ct);
+
+        Assert.Equal("Email target is disabled.", (await scope.GetDeliveryAsync(delivery.Id, ct)).LastErrorMessage);
+    }
+
+    private sealed class BlockingSender(NotificationChannelKind kind, TaskCompletionSource release) : INotificationSender
+    {
+        public NotificationChannelKind Kind => kind;
+
+        public async Task<NotificationSendResult> SendAsync(NotificationDelivery delivery, NotificationTarget target,
+            CancellationToken cancellationToken)
+        {
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            return new NotificationSendResult.Delivered();
+        }
+    }
+
+    [Fact]
+    public async Task ASlowChannelDoesNotHoldBackAnother()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+        var email = await scope.SeedEmailDeliveryAsync();          // older, so first in a shared batch
+        var webhook = await scope.SeedDeliveryAsync(await scope.SeedWebhookAsync());
+        var release = new TaskCompletionSource();
+
+        try
+        {
+            // Returns once the webhook row is saved, while the email send is still blocked.
+            await scope.RunOnePollAsync(
+                [new FixedSender(new NotificationSendResult.Delivered()), new BlockingSender(NotificationChannelKind.Email, release)],
+                webhook.Id, ct);
+
+            Assert.Equal("Delivered", (await scope.GetDeliveryAsync(webhook.Id, ct)).Status);
+            Assert.Equal("Pending", (await scope.GetDeliveryAsync(email.Id, ct)).Status);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+    }
+
     // The anchor connection just keeps the shared in-memory DB alive for the test.
     private sealed class WebhookTestScope(SqliteConnection anchorConnection, IServiceScopeFactory scopeFactory) : IAsyncDisposable, IDisposable
     {
@@ -301,36 +500,28 @@ public sealed class WebhookDeliveryServiceTests
             return new WebhookTestScope(anchorConnection, provider.GetRequiredService<IServiceScopeFactory>());
         }
 
-        public async Task<Webhook> SeedWebhookAsync(string? secret = "shared-secret", bool isEnabled = true,
-            string url = "http://webhook.invalid/receive")
+        public async Task<WebhookTarget> SeedWebhookAsync(string? secret = "shared-secret", bool isEnabled = true,
+            string url = "http://webhook.invalid/receive", bool targetEnabled = true)
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-            var webhook = new Webhook
-            {
-                Id = Guid.NewGuid(),
-                Name = "test-webhook",
-                Url = url,
-                Secret = secret,
-                EventsJson = """["Issued"]""",
-                IsEnabled = isEnabled,
-                CreatedAtUtc = DateTime.UtcNow,
-                UpdatedAtUtc = DateTime.UtcNow
-            };
-            db.Webhooks.Add(webhook);
-            await db.SaveChangesAsync();
-            return webhook;
+            var (_, target) = await Notifications.NotificationSeed.WebhookSubscriptionAsync(db,
+                WebhookEventFamily.CertificateRequest, url, """["Issued"]""", secret, subscriptionEnabled: isEnabled,
+                targetEnabled: targetEnabled);
+            return target;
         }
 
-        public async Task<WebhookDelivery> SeedDeliveryAsync(WebhookId webhookId, string payload = """{"event":"Issued"}""",
+        public async Task<NotificationDelivery> SeedDeliveryAsync(WebhookTarget target, string payload = """{"event":"Issued"}""",
             int attemptCount = 0, string? resolvedUrl = null)
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-            var delivery = new WebhookDelivery
+            var delivery = new NotificationDelivery
             {
                 Id = Guid.NewGuid(),
-                WebhookId = webhookId,
+                SubscriptionId = target.SubscriptionId,
+                TargetId = target.Id,
+                Channel = NotificationChannelKind.Webhook,
                 EventType = "Issued",
                 Payload = payload,
                 ResolvedUrl = resolvedUrl,
@@ -339,16 +530,28 @@ public sealed class WebhookDeliveryServiceTests
                 NextAttemptAfterUtc = DateTime.UtcNow.AddSeconds(-1),
                 CreatedAtUtc = DateTime.UtcNow
             };
-            db.WebhookDeliveries.Add(delivery);
+            db.NotificationDeliveries.Add(delivery);
             await db.SaveChangesAsync();
             return delivery;
         }
 
-        public async Task<WebhookDelivery> GetDeliveryAsync(Guid id, CancellationToken ct)
+        public async Task<NotificationDelivery> SeedEmailDeliveryAsync(bool targetEnabled = true)
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-            return await db.WebhookDeliveries.SingleAsync(d => d.Id == id, ct);
+            var (subscription, target) = await Notifications.NotificationSeed.EmailSubscriptionAsync(db,
+                WebhookEventFamily.CertificateRequest, ["pki@example.com"], targetEnabled: targetEnabled);
+            var delivery = Notifications.NotificationSeed.Delivery(subscription, target);
+            db.NotificationDeliveries.Add(delivery);
+            await db.SaveChangesAsync();
+            return delivery;
+        }
+
+        public async Task<NotificationDelivery> GetDeliveryAsync(Guid id, CancellationToken ct)
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
+            return await db.NotificationDeliveries.SingleAsync(d => d.Id == id, ct);
         }
 
         public async Task SetPublicModeAsync(WebhookPublicMode mode)
@@ -364,21 +567,32 @@ public sealed class WebhookDeliveryServiceTests
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-            var delivery = await db.WebhookDeliveries.SingleAsync(d => d.Id == id);
+            var delivery = await db.NotificationDeliveries.SingleAsync(d => d.Id == id);
             delivery.NextAttemptAfterUtc = DateTime.UtcNow.AddSeconds(-1);
             await db.SaveChangesAsync();
         }
 
-        // Starts the real WebhookDeliveryService with a slow poll interval (so it only
+        public NotificationDeliveryService CreateService(INotificationSender[] senders, OperationsMetrics? metrics = null,
+            ILogger<NotificationDeliveryService>? logger = null) =>
+            new(scopeFactory, logger ?? NullLogger<NotificationDeliveryService>.Instance,
+                Microsoft.Extensions.Options.Options.Create(new WebhookDeliveryOptions { DeliveryPollIntervalSeconds = 60 }),
+                senders, metrics);
+
+        // Starts the real NotificationDeliveryService with a slow poll interval (so it only
         // scans once during the test window below), waits for the seeded delivery row
         // to change, then stops it.
         public async Task RunOnePollAsync(HttpMessageHandler handler, Guid deliveryId, CancellationToken ct,
             OperationsMetrics? metrics = null)
         {
-            var options = Microsoft.Extensions.Options.Options.Create(new WebhookDeliveryOptions { DeliveryPollIntervalSeconds = 60 });
             using var httpClient = new HttpClient(handler);
-            var service = new WebhookDeliveryService(
-                scopeFactory, NullLogger<WebhookDeliveryService>.Instance, options, httpClient, metrics);
+            await RunOnePollAsync([new WebhookSender(httpClient, scopeFactory, NullLogger<WebhookSender>.Instance)],
+                deliveryId, ct, metrics);
+        }
+
+        public async Task RunOnePollAsync(INotificationSender[] senders, Guid deliveryId, CancellationToken ct,
+            OperationsMetrics? metrics = null, ILogger<NotificationDeliveryService>? logger = null)
+        {
+            var service = CreateService(senders, metrics, logger);
 
             var initial = await GetDeliveryAsync(deliveryId, ct);
 

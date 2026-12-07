@@ -310,12 +310,12 @@ public sealed class PqcMigrationReportServiceTests
         scope.Db.CertificateRequests.Add(Row("a.corp.example", CertificateKeyAlgorithm.Rsa, Issued, Now.AddDays(30)));
         await scope.Db.SaveChangesAsync(ct);
         var before = (await scope.Db.CertificateRequests.CountAsync(ct), await scope.Db.LifecycleEvents.CountAsync(ct),
-            await scope.Db.WebhookDeliveries.CountAsync(ct), await scope.Db.Settings.CountAsync(ct));
+            await scope.Db.NotificationDeliveries.CountAsync(ct), await scope.Db.Settings.CountAsync(ct));
 
         await ReportAsync(scope, new PqcReportQuery { ProposedStage = PqcStage.Enforce, PageSize = 500 }, ct);
 
         Assert.Equal(before, (await scope.Db.CertificateRequests.CountAsync(ct), await scope.Db.LifecycleEvents.CountAsync(ct),
-            await scope.Db.WebhookDeliveries.CountAsync(ct), await scope.Db.Settings.CountAsync(ct)));
+            await scope.Db.NotificationDeliveries.CountAsync(ct), await scope.Db.Settings.CountAsync(ct)));
         Assert.Empty(scope.Audit.Entries);
     }
 }

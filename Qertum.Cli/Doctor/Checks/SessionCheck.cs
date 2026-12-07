@@ -7,7 +7,6 @@ namespace Qertum.Cli.Doctor.Checks;
 /// <summary>The one place the token is first sent: <c>GET /v1/me/access</c> must accept it.</summary>
 internal sealed class SessionCheck : IDoctorCheck
 {
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public string Id => "session";
 
@@ -35,7 +34,7 @@ internal sealed class SessionCheck : IDoctorCheck
         MyAccessResponse? access;
         try
         {
-            access = JsonSerializer.Deserialize<MyAccessResponse>(response.Body, Web);
+            access = JsonSerializer.Deserialize(response.Body, ApiJsonContext.Default.MyAccessResponse);
         }
         catch (JsonException)
         {

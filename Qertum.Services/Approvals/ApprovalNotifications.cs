@@ -5,7 +5,7 @@ internal static class ApprovalNotifications
 {
     /// <summary>Writes the audit entry and enqueues the webhook for <paramref name="action"/> (also the event name).</summary>
     public static async Task PublishAsync(
-        IAuditLogService auditLog, IWebhookService webhooks, string action, string performedBy,
+        IAuditLogService auditLog, INotificationPublisher webhooks, string action, string performedBy,
         ApprovalRequest request, ApprovalStatus status, CancellationToken cancellationToken)
     {
         var detail = $"{request.Operation} target={request.TargetId ?? "-"} requestedBy={request.RequestedByName}"

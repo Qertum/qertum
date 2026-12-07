@@ -2,11 +2,6 @@ namespace Qertum.Services;
 
 public sealed class NotFoundException(string message) : Exception(message);
 
-public sealed class InvalidStateTransitionException(
-    CertificateRequestStatus current,
-    CertificateRequestStatus target)
-    : Exception($"Cannot transition from {current} to {target}.");
-
 public sealed class DuplicateRequestException(string commonName)
     : Exception($"An active request for common name '{commonName}' already exists.");
 

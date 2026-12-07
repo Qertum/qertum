@@ -55,7 +55,7 @@ public sealed class CertificateTemplateIdJsonConverter : JsonConverter<Certifica
         => writer.WriteStringValue(value.Value);
 }
 
-/// <summary>Strongly-typed identifier for a <see cref="Webhook"/>. Serializes as a plain GUID string.</summary>
+/// <summary>Identifier of a 1.0 <see cref="Webhook"/>: the id of the notification subscription it stands for. Serializes as a plain GUID string.</summary>
 [JsonConverter(typeof(WebhookIdJsonConverter))]
 public readonly record struct WebhookId(Guid Value)
 {
@@ -78,6 +78,58 @@ public sealed class WebhookIdJsonConverter : JsonConverter<WebhookId>
 
     /// <inheritdoc />
     public override void Write(Utf8JsonWriter writer, WebhookId value, JsonSerializerOptions options)
+        => writer.WriteStringValue(value.Value);
+}
+
+/// <summary>Strongly-typed identifier for a <see cref="NotificationSubscription"/>. Serializes as a plain GUID string.</summary>
+[JsonConverter(typeof(NotificationSubscriptionIdJsonConverter))]
+public readonly record struct NotificationSubscriptionId(Guid Value)
+{
+    /// <summary>Implicit conversion from <see cref="Guid"/>.</summary>
+    public static implicit operator NotificationSubscriptionId(Guid value) => new(value);
+
+    /// <summary>Implicit conversion to <see cref="Guid"/>.</summary>
+    public static implicit operator Guid(NotificationSubscriptionId id) => id.Value;
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>JSON converter that serializes <see cref="NotificationSubscriptionId"/> as a plain GUID string.</summary>
+public sealed class NotificationSubscriptionIdJsonConverter : JsonConverter<NotificationSubscriptionId>
+{
+    /// <inheritdoc />
+    public override NotificationSubscriptionId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => new(reader.GetGuid());
+
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, NotificationSubscriptionId value, JsonSerializerOptions options)
+        => writer.WriteStringValue(value.Value);
+}
+
+/// <summary>Strongly-typed identifier for a <see cref="NotificationTarget"/>. Serializes as a plain GUID string.</summary>
+[JsonConverter(typeof(NotificationTargetIdJsonConverter))]
+public readonly record struct NotificationTargetId(Guid Value)
+{
+    /// <summary>Implicit conversion from <see cref="Guid"/>.</summary>
+    public static implicit operator NotificationTargetId(Guid value) => new(value);
+
+    /// <summary>Implicit conversion to <see cref="Guid"/>.</summary>
+    public static implicit operator Guid(NotificationTargetId id) => id.Value;
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>JSON converter that serializes <see cref="NotificationTargetId"/> as a plain GUID string.</summary>
+public sealed class NotificationTargetIdJsonConverter : JsonConverter<NotificationTargetId>
+{
+    /// <inheritdoc />
+    public override NotificationTargetId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => new(reader.GetGuid());
+
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, NotificationTargetId value, JsonSerializerOptions options)
         => writer.WriteStringValue(value.Value);
 }
 

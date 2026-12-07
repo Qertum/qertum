@@ -553,7 +553,7 @@ public sealed class CertificateGeneratorTests : IDisposable
         // Base64Url-valid but not a real DER CSR: BouncyCastle's ASN.1 parser rejects it with
         // ArgumentException rather than the FormatException a decode failure would give.
         Assert.Throws<ArgumentException>(() =>
-            CertificateGenerator.DetectAlgorithmFromCsr("not-a-real-csr"));
+            CertificateGenerator.DetectAlgorithmFromCsr(Base64UrlText.Encode("not a real CSR"u8.ToArray())));
     }
 
     [Fact]

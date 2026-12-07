@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>What a <see cref="Notice"/> is about.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<NoticeKind>))]
 public enum NoticeKind
 {
     /// <summary>An issued certificate is within one of the configured day thresholds of its expiry and has no renewal.</summary>
@@ -17,7 +17,7 @@ public enum NoticeKind
 }
 
 /// <summary>Whether the situation a <see cref="Notice"/> reports still holds.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<NoticeStatus>))]
 public enum NoticeStatus
 {
     /// <summary>The situation still holds.</summary>

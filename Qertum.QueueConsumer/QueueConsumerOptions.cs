@@ -1,3 +1,4 @@
+using Qertum.Services;
 using Qertum.Services.Notices;
 namespace Qertum.QueueConsumer;
 
@@ -89,6 +90,12 @@ public static class QueueConsumerOptionsExtensions
         services.AddOptions<WebhookDeliveryOptions>()
             .BindConfiguration(WebhookDeliveryOptions.SectionName)
             .Validate(o => o.DeliveryPollIntervalSeconds > 0, "Webhook:DeliveryPollIntervalSeconds must be greater than 0.")
+            .ValidateOnStart();
+        services.AddOptions<NotificationsOptions>()
+            .BindConfiguration(NotificationsOptions.SectionName)
+            .Validate(o => NotificationsOptions.IsValidPublicWebUrl(o.PublicWebUrl),
+                "Notifications:PublicWebUrl must be empty or an absolute http or https URL.")
+            .Validate(o => o.DeliveryRetentionDays is >= 1 and <= 3650, "Notifications:DeliveryRetentionDays must be between 1 and 3650.")
             .ValidateOnStart();
         services.AddOptions<AutoRenewalOptions>()
             .BindConfiguration(AutoRenewalOptions.SectionName)

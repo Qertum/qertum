@@ -36,7 +36,7 @@ public sealed class AutomationSnippetTests
         foreach (var line in lines)
         {
             // Typed placeholders (ids, counts) stand in with a value of the right type; the rest stay blanks.
-            var typed = Regex.Replace(Regex.Replace(line["qca ".Length..].Replace("\"$REQUEST_ID\"", Id.ToString()), "<[a-z-]*id>", Id.ToString()), "<count>", "1");
+            var typed = Regex.Replace(Regex.Replace(Regex.Replace(line["qca ".Length..], "\"\\$[A-Z_]+_ID\"", Id.ToString()), "<[a-z-]*id>", Id.ToString()), "<count>", "1");
             var result = root.Parse(typed);
             Assert.True(result.Errors.Count == 0, $"'{line}': {string.Join("; ", result.Errors.Select(e => e.Message))}");
         }

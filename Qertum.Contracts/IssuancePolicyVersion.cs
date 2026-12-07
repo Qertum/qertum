@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>Lifecycle state of an <see cref="IssuancePolicyVersion"/>.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<IssuancePolicyVersionStatus>))]
 public enum IssuancePolicyVersionStatus
 {
     /// <summary>Editable; not enforced.</summary>
@@ -19,7 +19,7 @@ public enum IssuancePolicyVersionStatus
 /// <summary>
 /// Where the key of a certificate issued under an <see cref="IssuancePolicy"/> may come from.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<KeyCustodyMode>))]
 public enum KeyCustodyMode
 {
     /// <summary>No custody restriction: the CA may generate and store the key.</summary>

@@ -3,6 +3,7 @@ using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Security;
 using Org.BouncyCastle.X509;
+using Qertum.Cli.Api;
 using Qertum.Services;
 using Qertum.Services.Crypto;
 using Qertum.Services.Issuers;
@@ -27,7 +28,6 @@ internal sealed class OfflineRoot(string directory, TimeProvider clock)
     public const string CrlFile = "root.crl";
     public const string ChainFile = "chain.pem";
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public void Init(X509Name subject, CertificateKeyAlgorithm algorithm, int validityDays, string passphrase)
     {
@@ -136,11 +136,11 @@ internal sealed class OfflineRoot(string directory, TimeProvider clock)
         ?? throw new InvalidOperationException($"{CertificateFile} holds no certificate.");
 
     private OfflineRootState ReadState() =>
-        JsonSerializer.Deserialize<OfflineRootState>(File.ReadAllText(Path.Combine(directory, StateFile)))
+        JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(directory, StateFile)), CliFileJsonContext.Default.OfflineRootState)
         ?? throw new InvalidOperationException($"{StateFile} is empty.");
 
     private void WriteState(OfflineRootState state) =>
-        File.WriteAllText(Path.Combine(directory, StateFile), JsonSerializer.Serialize(state, Json));
+        File.WriteAllText(Path.Combine(directory, StateFile), JsonSerializer.Serialize(state, CliFileJsonContext.Default.OfflineRootState));
 
     /// <summary>
     /// The signed certificate's file, from the request's (unauthenticated) name. A name that would land on the root's own

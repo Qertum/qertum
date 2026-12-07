@@ -11,7 +11,6 @@ namespace Qertum.Cli.Doctor.Checks;
 /// </summary>
 internal sealed class EnrollmentCheck : IDoctorCheck
 {
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public string Id => "enrollment";
 
@@ -36,7 +35,7 @@ internal sealed class EnrollmentCheck : IDoctorCheck
         EnrollmentOptionsResponse? options;
         try
         {
-            options = JsonSerializer.Deserialize<EnrollmentOptionsResponse>(optionsResponse.Body, Web);
+            options = JsonSerializer.Deserialize(optionsResponse.Body, ApiJsonContext.Default.EnrollmentOptionsResponse);
         }
         catch (JsonException)
         {

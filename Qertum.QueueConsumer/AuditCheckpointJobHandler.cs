@@ -6,7 +6,7 @@ using Qertum.Services.BackgroundJobs;
 namespace Qertum.QueueConsumer;
 
 /// <summary>Runs <see cref="WellKnownJobTypes.AuditCheckpoint"/>: reads every audit chain head and sends one webhook event.</summary>
-internal sealed class AuditCheckpointJobHandler(AuditCheckpointReader reader, IWebhookService webhooks) : IBackgroundJobHandler
+internal sealed class AuditCheckpointJobHandler(AuditCheckpointReader reader, INotificationPublisher webhooks) : IBackgroundJobHandler
 {
     public const string ConcurrencyKey = "audit-checkpoint";
     public const string RequestedBy = "audit-checkpoint-scheduler";

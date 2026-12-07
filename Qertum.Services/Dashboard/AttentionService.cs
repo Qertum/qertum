@@ -302,16 +302,16 @@ internal sealed class AttentionService(
 
         // Only the columns evidence needs. Payload and ResolvedUrl are never selected: a resolved
         // URL can carry placeholder values taken from the event.
-        var failures = await db.WebhookDeliveries.AsNoTracking()
+        var failures = await db.NotificationDeliveries.AsNoTracking()
             .Where(d => d.Status == "Failed" && d.CreatedAtUtc >= since)
             .OrderByDescending(d => d.CreatedAtUtc)
-            .Select(d => new { d.WebhookId, d.LastErrorMessage, d.CreatedAtUtc })
+            .Select(d => new { WebhookId = d.SubscriptionId, d.LastErrorMessage, d.CreatedAtUtc })
             .ToListAsync(ct);
 
         if (failures.Count == 0)
             return null;
 
-        var names = await db.Webhooks.AsNoTracking()
+        var names = await db.NotificationSubscriptions.AsNoTracking()
             .Select(w => new { w.Id, w.Name })
             .ToDictionaryAsync(w => w.Id, w => w.Name, ct);
 

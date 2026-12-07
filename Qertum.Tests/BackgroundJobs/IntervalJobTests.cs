@@ -157,6 +157,10 @@ public sealed class IntervalJobTests
 
         var cleanup = AcmeExpiryCleanupJobHandler.Schedule(new AcmeExpiryCleanupOptions());
         Assert.Equal((TimeSpan.Zero, TimeSpan.FromHours(1)), (cleanup.InitialDelay, cleanup.Interval));
+
+        var deliveries = NotificationDeliveryRetentionJobHandler.Schedule;
+        Assert.Equal((TimeSpan.FromMinutes(5), TimeSpan.FromDays(1)), (deliveries.InitialDelay, deliveries.Interval));
+        Assert.Equal("notification-delivery-retention", deliveries.ConcurrencyKey);
     }
 
     [Fact]
@@ -177,14 +181,15 @@ public sealed class IntervalJobTests
             .Select(d => d.ImplementationFactory!(provider)).OfType<IntervalJobScheduler>()
             .Select(s => s.Schedule.JobType).Order().ToList();
         Assert.Equal(
-            [WellKnownJobTypes.AcmeExpiryCleanup, WellKnownJobTypes.ApprovalRetention, WellKnownJobTypes.AuditCheckpoint, WellKnownJobTypes.AutoRenewal, WellKnownJobTypes.BulkOperationRetention, WellKnownJobTypes.LifecycleEventRetention, WellKnownJobTypes.Notices],
+            [WellKnownJobTypes.AcmeExpiryCleanup, WellKnownJobTypes.ApprovalRetention, WellKnownJobTypes.AuditCheckpoint, WellKnownJobTypes.AutoRenewal, WellKnownJobTypes.BulkOperationRetention, WellKnownJobTypes.LifecycleEventRetention, WellKnownJobTypes.Notices, WellKnownJobTypes.NotificationDeliveryRetention],
             scheduled);
 
         var handled = services.Where(d => d.ServiceType == typeof(IBackgroundJobHandler))
             .Select(d => d.ImplementationType!.Name).ToList();
         Assert.Equal(
             [nameof(CrlRefreshJobHandler), nameof(AutoRenewalJobHandler), nameof(LifecycleEventRetentionJobHandler), nameof(AcmeExpiryCleanupJobHandler),
-             nameof(BulkOperationJobHandler), nameof(BulkOperationRetentionJobHandler), nameof(ApprovalRetentionJobHandler), nameof(NoticeJobHandler), nameof(AuditCheckpointJobHandler)],
+             nameof(BulkOperationJobHandler), nameof(BulkOperationRetentionJobHandler), nameof(ApprovalRetentionJobHandler), nameof(NoticeJobHandler), nameof(AuditCheckpointJobHandler),
+             nameof(NotificationDeliveryRetentionJobHandler)],
             handled);
     }
 }

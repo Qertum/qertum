@@ -28,8 +28,8 @@ internal sealed class NoticeTestHost : IAsyncDisposable, IDisposable
     {
         _connection = connection;
         Db = db;
-        // The real WebhookService is internal to Qertum.Services; the tests see it through InternalsVisibleTo.
-        IWebhookService webhooks = realWebhooks ? new WebhookService(db, NullLogger<WebhookService>.Instance, Clock) : Webhooks;
+        // The real NotificationService is internal to Qertum.Services; the tests see it through InternalsVisibleTo.
+        INotificationPublisher webhooks = realWebhooks ? new NotificationService(db, Audit, NullLogger<NotificationService>.Instance, timeProvider: Clock) : Webhooks;
         Sweeper = new NoticeSweeper(db, Audit, webhooks, Options.Create(options), Clock);
     }
 
@@ -97,7 +97,7 @@ internal sealed class NoticeTestHost : IAsyncDisposable, IDisposable
         await _connection.DisposeAsync();
     }
 
-    internal sealed class RecordingWebhooks : IWebhookService
+    internal sealed class RecordingWebhooks : INotificationPublisher
     {
         public List<WebhookEvent> Events { get; } = [];
 
@@ -115,10 +115,5 @@ internal sealed class NoticeTestHost : IAsyncDisposable, IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<Webhook>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Webhook>>([]);
-        public Task<Webhook?> GetByIdAsync(WebhookId id, CancellationToken cancellationToken = default) => Task.FromResult<Webhook?>(null);
-        public Task<Webhook> CreateAsync(Webhook webhook, string performedBy, CancellationToken cancellationToken = default) => Task.FromResult(webhook);
-        public Task<Webhook?> UpdateAsync(WebhookId id, Webhook webhook, string performedBy, CancellationToken cancellationToken = default) => Task.FromResult<Webhook?>(null);
-        public Task<bool> DeleteAsync(WebhookId id, string performedBy, CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 }

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>Lifecycle status of a certificate request.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CertificateRequestStatus>))]
 public enum CertificateRequestStatus
 {
     /// <summary>Submitted and awaiting operator approval.</summary>

@@ -51,7 +51,7 @@ public sealed class CertificateTimelineComponentTests
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-test='timeline-withheld']")));
         var withheld = cut.Find("[data-test='timeline-withheld']").TextContent;
         Assert.Contains("2 key export", withheld);
-        Assert.Contains("webhook deliveries", withheld, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("notification deliveries", withheld, StringComparison.OrdinalIgnoreCase);
         Assert.NotEmpty(cut.FindAll("[data-test='timeline-partial']"));
     }
 

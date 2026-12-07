@@ -45,7 +45,7 @@ internal static class CaCommands
             {
                 var settings = await CliApi.CreateClient(session).GetSettingsAsync(ct);
                 var mode = DescribeMode(settings.RequireIndependentCaApproval);
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { caApproval = mode });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new CaApprovalOutput(mode));
                 Console.WriteLine(mode);
                 return 0;
             }, "reading CA settings needs settings.edit");
@@ -80,7 +80,7 @@ internal static class CaCommands
             {
                 var updated = await CliApi.CreateClient(session).SetCaApprovalRuleAsync(require, ct);
                 var mode = DescribeMode(updated.RequireIndependentCaApproval);
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { caApproval = mode });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new CaApprovalOutput(mode));
                 Console.WriteLine($"CA approval is now {mode}");
                 return 0;
             }, "changing CA approval needs the admin role");
@@ -108,7 +108,7 @@ internal static class CaCommands
             return await CliApi.RunAsync(async () =>
             {
                 var settings = await CliApi.CreateClient(session).GetSettingsAsync(ct);
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { revokedIssuer = settings.RevokedIssuerMode });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new RevokedIssuerOutput(settings.RevokedIssuerMode));
                 Console.WriteLine(settings.RevokedIssuerMode);
                 return 0;
             }, "reading CA settings needs settings.edit");
@@ -130,7 +130,7 @@ internal static class CaCommands
             return await CliApi.RunAsync(async () =>
             {
                 var updated = await CliApi.CreateClient(session).SetRevokedIssuerModeAsync(mode, ct);
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { revokedIssuer = updated.RevokedIssuerMode });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new RevokedIssuerOutput(updated.RevokedIssuerMode));
                 Console.WriteLine($"A revoked CA certificate now triggers {updated.RevokedIssuerMode}");
                 return 0;
             }, "changing this setting needs the admin role");
@@ -174,7 +174,7 @@ internal static class CaCommands
             return await CliApi.RunAsync(async () =>
             {
                 var settings = await CliApi.CreateClient(session).GetSettingsAsync(ct);
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { issuerStrength = settings.IssuerStrengthMode });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new IssuerStrengthOutput(settings.IssuerStrengthMode));
                 Console.WriteLine(settings.IssuerStrengthMode);
                 return 0;
             }, "reading CA settings needs settings.edit");
@@ -196,7 +196,7 @@ internal static class CaCommands
             return await CliApi.RunAsync(async () =>
             {
                 var updated = await CliApi.CreateClient(session).SetIssuerStrengthAsync(mode, ct);
-                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new { issuerStrength = updated.IssuerStrengthMode });
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new IssuerStrengthOutput(updated.IssuerStrengthMode));
                 Console.WriteLine($"Issuer strength is now {updated.IssuerStrengthMode}");
                 return 0;
             }, "changing issuer strength needs the admin role");

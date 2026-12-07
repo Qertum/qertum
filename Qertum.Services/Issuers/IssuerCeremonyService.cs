@@ -21,7 +21,7 @@ public sealed class IssuerCeremonyService(
     IDataProtectionProvider dataProtection,
     ICertificateRequestService requests,
     IAuditLogService audit,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     IssuerLifecycleService lifecycle,
     TimeProvider? timeProvider = null)
 {

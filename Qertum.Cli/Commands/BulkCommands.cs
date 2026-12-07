@@ -22,7 +22,6 @@ internal sealed record BulkSelection(Guid? Issuer, string? Template, string? Own
 /// </summary>
 internal static class BulkCommands
 {
-    private static readonly JsonSerializerOptions JsonPrint = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private static readonly Option<Guid?> IssuerOption = new("--issuer") { Description = "Only certificates signed under this issuer (a GUID, see 'qca issuers list'). Default: no issuer filter." };
     private static readonly Option<string?> TemplateOption = new("--template") { Description = "Only certificates of this template type key, e.g. WebServer. Default: no template filter." };
@@ -153,8 +152,8 @@ internal static class BulkCommands
                 ? (await api.GetBulkOperationItemsAsync(operation.Id, null, 1, 200, ct)).Items
                     .Where(i => i.Outcome is BulkItemOutcome.Failed or BulkItemOutcome.Skipped).Take(20).ToList()
                 : [];
-            if (Json(r)) return CliApi.PrintJson(new { operation, problemItems = problems });
-            WriteOperation(operation, Console.Out);
+            if (Json(r)) return CliApi.PrintJson(new BulkOperationShowOutput(operation, problems));
+            await WriteOperationAsync(operation, Console.Out);
             foreach (var item in problems)
                 Console.WriteLine($"  {item.Outcome.ToString().ToLowerInvariant(),-8} {item.RequestId}  {item.CommonName}  {item.Detail}");
             return 0;
@@ -176,7 +175,7 @@ internal static class BulkCommands
         {
             var operation = await api.CancelBulkOperationAsync(new BulkOperationId(r.GetValue(idArg)), ct);
             if (Json(r)) return CliApi.PrintJson(operation);
-            WriteOperation(operation, Console.Out);
+            await WriteOperationAsync(operation, Console.Out);
             return 0;
         }, idArg);
 
@@ -223,7 +222,7 @@ internal static class BulkCommands
 
         if (!yes)
         {
-            if (json) { await stdout.WriteLineAsync(JsonSerializer.Serialize(preview, JsonPrint)); return 0; }
+            if (json) { await stdout.WriteLineAsync(JsonSerializer.Serialize(preview, CliJson.PrintInfo<BulkOperationPreview>())); return 0; }
             await WriteOperationAsync(operation, stdout);
             await stdout.WriteLineAsync($"to run: qca bulk execute {operation.Id} --confirm-count {operation.ItemCount}");
             return 0;
@@ -249,7 +248,7 @@ internal static class BulkCommands
         var started = await client.ExecuteBulkOperationAsync(id, confirmCount, ct);
         if (!wait)
         {
-            if (json) { await stdout.WriteLineAsync(JsonSerializer.Serialize(started, JsonPrint)); return 0; }
+            if (json) { await stdout.WriteLineAsync(JsonSerializer.Serialize(started, CliJson.PrintInfo<BulkOperationView>())); return 0; }
             await WriteOperationAsync(started, stdout);
             return 0;
         }
@@ -278,7 +277,7 @@ internal static class BulkCommands
         }
 
         var final = result.Operation!;
-        if (json) await stdout.WriteLineAsync(JsonSerializer.Serialize(final, JsonPrint));
+        if (json) await stdout.WriteLineAsync(JsonSerializer.Serialize(final, CliJson.PrintInfo<BulkOperationView>()));
         else
         {
             await stdout.WriteLineAsync(final.Status switch
@@ -297,8 +296,6 @@ internal static class BulkCommands
         await stderr.WriteLineAsync($"error: {message}");
         return 1;
     }
-
-    private static void WriteOperation(BulkOperationView o, TextWriter w) => WriteOperationAsync(o, w).GetAwaiter().GetResult();
 
     private static async Task WriteOperationAsync(BulkOperationView o, TextWriter w)
     {

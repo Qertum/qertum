@@ -157,23 +157,8 @@ public sealed class CaNotInitializedGuardTests
             => Task.FromResult<IReadOnlyList<AuditLogEntry>>([]);
     }
 
-    private sealed class GuardNullWebhookService : IWebhookService
+    private sealed class GuardNullWebhookService : INotificationPublisher
     {
-        public Task<IReadOnlyList<Webhook>> GetAllAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<Webhook>>([]);
-
-        public Task<Webhook?> GetByIdAsync(WebhookId id, CancellationToken cancellationToken = default)
-            => Task.FromResult<Webhook?>(null);
-
-        public Task<Webhook> CreateAsync(Webhook webhook, string performedBy, CancellationToken cancellationToken = default)
-            => Task.FromResult(webhook);
-
-        public Task<Webhook?> UpdateAsync(WebhookId id, Webhook webhook, string performedBy, CancellationToken cancellationToken = default)
-            => Task.FromResult<Webhook?>(null);
-
-        public Task<bool> DeleteAsync(WebhookId id, string performedBy, CancellationToken cancellationToken = default)
-            => Task.FromResult(false);
-
         public Task EnqueueEventAsync(WebhookEvent webhookEvent, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
     }

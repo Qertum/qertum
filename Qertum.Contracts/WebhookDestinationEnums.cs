@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>How webhook destinations with public IP addresses are selected.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<WebhookPublicMode>))]
 public enum WebhookPublicMode
 {
     /// <summary>Allow any public HTTP or HTTPS destination.</summary>
@@ -14,7 +14,7 @@ public enum WebhookPublicMode
 }
 
 /// <summary>The address class an exact webhook destination rule permits.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<WebhookDestinationRuleKind>))]
 public enum WebhookDestinationRuleKind
 {
     /// <summary>An exact origin whose DNS answers must all be public.</summary>

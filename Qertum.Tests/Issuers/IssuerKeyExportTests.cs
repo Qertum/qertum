@@ -92,13 +92,7 @@ public sealed class IssuerKeyExportTests
         var root = await host.Kit.AddOnlineRootAsync("Hooked Root", isDefault: true);
         await using (var db = host.Kit.Database.CreateContext())
         {
-            db.Webhooks.Add(new Webhook
-            {
-                Id = new WebhookId(Guid.NewGuid()), Name = "key-egress", Url = "https://h.invalid/k?t={publicKeyThumbprint}",
-                Family = WebhookEventFamily.KeyAccess, EventsJson = "[]", IsEnabled = true,
-                CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow
-            });
-            await db.SaveChangesAsync(Ct);
+            await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(db, WebhookEventFamily.KeyAccess, "https://h.invalid/k?t={publicKeyThumbprint}", "[]", ct: Ct);
         }
 
         var response = route == "pfx"
@@ -107,7 +101,7 @@ public sealed class IssuerKeyExportTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         await using var read = host.Kit.Database.CreateContext();
-        var delivery = Assert.Single(await read.WebhookDeliveries.AsNoTracking().ToListAsync(Ct));
+        var delivery = Assert.Single(await read.NotificationDeliveries.AsNoTracking().ToListAsync(Ct));
         var thumbprint = PublicKeyThumbprint.FromCertificatePem(root.CertificatePem)!;
         Assert.Equal(expectedEvent, delivery.EventType);
         Assert.Null(delivery.ResourceId);
@@ -124,19 +118,13 @@ public sealed class IssuerKeyExportTests
         host.Kit.InitializeLegacy();
         await using (var db = host.Kit.Database.CreateContext())
         {
-            db.Webhooks.Add(new Webhook
-            {
-                Id = new WebhookId(Guid.NewGuid()), Name = "key-egress", Url = "https://h.invalid/k",
-                Family = WebhookEventFamily.KeyAccess, EventsJson = "[]", IsEnabled = true,
-                CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow
-            });
-            await db.SaveChangesAsync(Ct);
+            await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(db, WebhookEventFamily.KeyAccess, "https://h.invalid/k", "[]", ct: Ct);
         }
 
         await host.Admin().GetAsync($"/v1/issuers/{Guid.NewGuid()}/private-key", Ct);
 
         await using var read = host.Kit.Database.CreateContext();
-        Assert.Empty(await read.WebhookDeliveries.ToListAsync(Ct));
+        Assert.Empty(await read.NotificationDeliveries.ToListAsync(Ct));
     }
 
     [Theory]

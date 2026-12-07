@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>A condition kind the dashboard's attention view can report.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<AttentionKind>))]
 public enum AttentionKind
 {
     /// <summary>Pending requests older than the configured approval age.</summary>
@@ -50,7 +50,7 @@ public enum AttentionKind
 }
 
 /// <summary>How urgent an attention item is.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<AttentionSeverity>))]
 public enum AttentionSeverity
 {
     /// <summary>Needs a person soon.</summary>

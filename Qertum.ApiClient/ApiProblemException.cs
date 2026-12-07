@@ -60,7 +60,7 @@ public sealed class ApiProblemException(HttpStatusCode statusCode, string title,
 public sealed record ApprovalChallenge(string Operation, string? TargetId);
 
 /// <summary>Turns a failed response into an <see cref="ApiProblemException"/> carrying its problem body.</summary>
-internal static class ApiResponseExtensions
+internal static partial class ApiResponseExtensions
 {
     /// <summary>
     /// Replaces <c>EnsureSuccessStatusCode</c>: a failure keeps the server's title, detail and
@@ -73,7 +73,7 @@ internal static class ApiResponseExtensions
         ProblemBody? problem = null;
         try
         {
-            problem = await response.Content.ReadFromJsonAsync<ProblemBody>(cancellationToken);
+            problem = await response.Content.ReadFromJsonAsync(ProblemJsonContext.Default.ProblemBody, cancellationToken);
         }
         catch (Exception)
         {
@@ -92,6 +92,9 @@ internal static class ApiResponseExtensions
             response.Headers.TryGetValues("WWW-Authenticate", out var challenges) ? StepUpChallenge.TryParse(challenges) : null,
             problem is { Title: "Approval required", Operation: { Length: > 0 } operation } ? new ApprovalChallenge(operation, problem.TargetId) : null);
     }
+
+    [JsonSerializable(typeof(ProblemBody))]
+    private sealed partial class ProblemJsonContext : JsonSerializerContext;
 
     private sealed class ProblemBody
     {

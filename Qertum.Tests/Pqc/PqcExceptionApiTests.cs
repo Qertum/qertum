@@ -153,12 +153,7 @@ public sealed class PqcExceptionApiTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var scope = await PolicyTestDb.CreateAsync(ct);
-        scope.Db.Webhooks.Add(new Webhook
-        {
-            Name = "settings", Url = "https://hooks.example/settings", Family = WebhookEventFamily.Settings,
-            EventsJson = "[]", IsEnabled = true
-        });
-        await scope.Db.SaveChangesAsync(ct);
+        await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(scope.Db, WebhookEventFamily.Settings, "https://hooks.example/settings", "[]", ct: ct);
         var service = new PqcExceptionService(scope.Db, scope.Audit, scope.CreateWebhookService());
         var now = TimeProvider.System.GetUtcNow().UtcDateTime;
 
@@ -173,7 +168,7 @@ public sealed class PqcExceptionApiTests
         Assert.Contains(scope.Audit.Entries, e => e.Action == "PqcExceptionCreated" && e.PerformedBy == "alice"
             && e.ResourceId == (Guid)created.Id);
         Assert.Contains(scope.Audit.Entries, e => e.Action == "PqcExceptionRevoked" && e.PerformedBy == "bob");
-        var deliveries = await scope.Db.WebhookDeliveries.AsNoTracking().Select(d => d.EventType).ToListAsync(ct);
+        var deliveries = await scope.Db.NotificationDeliveries.AsNoTracking().Select(d => d.EventType).ToListAsync(ct);
         Assert.Contains(WellKnownWebhookEvents.PqcExceptionCreated, deliveries);
         Assert.Contains(WellKnownWebhookEvents.PqcExceptionRevoked, deliveries);
     }

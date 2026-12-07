@@ -20,6 +20,7 @@ internal static class BackgroundJobRegistration
         services.AddScoped<NoticeSweeper>();
         services.AddScoped<IBackgroundJobHandler, NoticeJobHandler>();
         services.AddScoped<IBackgroundJobHandler, AuditCheckpointJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, NotificationDeliveryRetentionJobHandler>();
         services.AddHostedService<BackgroundJobProcessor>();
         services.AddHostedService<CrlRefreshScheduler>();
         services.AddIntervalJob(sp => AutoRenewalJobHandler.Schedule(sp.GetRequiredService<IOptions<AutoRenewalOptions>>().Value));
@@ -27,6 +28,7 @@ internal static class BackgroundJobRegistration
         services.AddIntervalJob(sp => AcmeExpiryCleanupJobHandler.Schedule(sp.GetRequiredService<IOptions<AcmeExpiryCleanupOptions>>().Value));
         services.AddIntervalJob(_ => BulkOperationRetentionJobHandler.Schedule);
         services.AddIntervalJob(_ => ApprovalRetentionJobHandler.Schedule);
+        services.AddIntervalJob(_ => NotificationDeliveryRetentionJobHandler.Schedule);
         services.AddIntervalJob(sp => NoticeJobHandler.Schedule(sp.GetRequiredService<IOptions<NoticesOptions>>().Value));
         services.AddIntervalJob(sp => AuditCheckpointJobHandler.Schedule(sp.GetRequiredService<IOptions<Qertum.Services.AuditLogOptions>>().Value.Checkpoint));
         return services;

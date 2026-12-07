@@ -26,8 +26,8 @@ public enum AutomationOperation
     Bulk,
     /// <summary>List certificates and export the inventory.</summary>
     Inventory,
-    /// <summary>List and create webhook subscriptions.</summary>
-    Webhooks,
+    /// <summary>List and create notification subscriptions.</summary>
+    Notifications,
     /// <summary>Show or set the facts recorded about a certificate.</summary>
     Metadata
 }
@@ -168,14 +168,16 @@ public static class AutomationSnippetCatalog
                     qca cert metadata set {target} --owner-team <team> --contact-email <email> --ticket <ticket>
                     """)
             ],
-            AutomationOperation.Webhooks =>
+            AutomationOperation.Notifications =>
             [
-                new("webhooks-list", "List webhook subscriptions",
-                    "Needs settings.edit. The table never prints secrets, but --output json includes each signing secret: keep that out of job logs.",
-                    "qca webhooks list"),
-                new("webhooks-create", "Create a webhook subscription",
-                    "Omit --event to receive the whole family. With --secret each delivery carries an X-Webhook-Signature header (HMAC-SHA256 of the body); take the secret from the pipeline's secret store.",
-                    "qca webhooks create --name <name> --url <https-url> --event Issued --secret <secret>")
+                new("notifications-list", "List notification subscriptions",
+                    "Needs settings.edit. Shows each subscription's targets by URL host and recipient count; never a secret or an address.",
+                    "qca notifications subscriptions list"),
+                new("notifications-create", "Create a subscription, then add a webhook and an email target",
+                    "Omit --event to receive the whole family. Each channel is its own 'targets add' subcommand. --secret signs each webhook delivery (X-Webhook-Signature, HMAC-SHA256 of the body); take it from the pipeline's secret store. Email works once the operator has configured SMTP.",
+                    "SUBSCRIPTION_ID=$(qca notifications subscriptions create --name <name> --family Notice --output json | jq -r .id)\n" +
+                    "qca notifications targets add webhook \"$SUBSCRIPTION_ID\" --url <https-url> --secret <secret>\n" +
+                    "qca notifications targets add email \"$SUBSCRIPTION_ID\" --to <address>")
             ],
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
         };

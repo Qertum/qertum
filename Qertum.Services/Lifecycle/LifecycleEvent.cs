@@ -45,6 +45,7 @@ public static class LifecycleSubjectTypes
     public const string IssuancePolicy = "IssuancePolicy";
     public const string AcmeExternalAccountKey = "AcmeExternalAccountKey";
     public const string WebhookDestinationRule = "WebhookDestinationRule";
+    public const string NotificationSubscription = "NotificationSubscription";
     public const string BackgroundJob = "BackgroundJob";
     public const string Issuer = "Issuer";
     public const string PqcException = "PqcException";

@@ -13,7 +13,6 @@ namespace Qertum.Cli.Commands;
 /// </summary>
 internal static class PolicyCommands
 {
-    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
 
     public static Command Build(
         Option<string?> apiUrlOption,
@@ -326,7 +325,7 @@ internal static class PolicyCommands
 
                 try
                 {
-                    request = JsonSerializer.Deserialize<SaveIssuancePolicyDraftRequest>(raw, JsonWeb)
+                    request = JsonSerializer.Deserialize(raw, ApiJsonContext.Default.SaveIssuancePolicyDraftRequest)
                               ?? throw new JsonException("The payload is empty.");
                 }
                 catch (JsonException ex)

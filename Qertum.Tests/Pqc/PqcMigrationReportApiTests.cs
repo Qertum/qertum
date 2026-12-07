@@ -168,7 +168,7 @@ public sealed class PqcMigrationReportApiTests
             using var scope = factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
             return (await db.CertificateRequests.CountAsync(ct), await db.LifecycleEvents.CountAsync(ct),
-                await db.WebhookDeliveries.CountAsync(ct), await db.Settings.CountAsync(ct));
+                await db.NotificationDeliveries.CountAsync(ct), await db.Settings.CountAsync(ct));
         }
         var before = await CountsAsync();
 

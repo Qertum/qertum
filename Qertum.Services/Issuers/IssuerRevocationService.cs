@@ -12,7 +12,7 @@ public sealed class IssuerRevocationService(
     CertificateRequestDbContext db,
     IIssuerRegistry issuers,
     IAuditLogService audit,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     TimeProvider? timeProvider = null)
 {
     private const int MaxDepth = 16; // a malformed parent link must not loop forever

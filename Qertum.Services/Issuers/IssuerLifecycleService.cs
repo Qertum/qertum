@@ -8,7 +8,7 @@ public sealed class IssuerLifecycleService(
     IIssuerRegistry issuers,
     IssuerStorage storage,
     IAuditLogService audit,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     TimeProvider? timeProvider = null)
 {
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;

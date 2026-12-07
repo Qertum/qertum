@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>Where a timeline entry comes from.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<TimelineEntryKind>))]
 public enum TimelineEntryKind
 {
     /// <summary>A copy of an audit event.</summary>
@@ -26,7 +26,7 @@ public enum TimelineEntryKind
 }
 
 /// <summary>A part of a timeline the caller may not see.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<TimelineSection>))]
 public enum TimelineSection
 {
     /// <summary>Webhook deliveries; needs <c>settings.edit</c>.</summary>
@@ -40,7 +40,7 @@ public enum TimelineSection
 }
 
 /// <summary>Whether the timeline can be complete.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<TimelineCompleteness>))]
 public enum TimelineCompleteness
 {
     /// <summary>The request is newer than the first recorded event.</summary>
@@ -59,7 +59,7 @@ public sealed class TimelineEntry
     /// <summary>Where the entry comes from.</summary>
     public TimelineEntryKind Kind { get; init; }
 
-    /// <summary>What happened, e.g. <c>Approved</c>, <c>RenewedFrom</c>, or a webhook event name.</summary>
+    /// <summary>What happened, e.g. <c>Approved</c>, <c>RenewedFrom</c>, or a notification event name.</summary>
     public string Action { get; init; } = string.Empty;
 
     /// <summary>A classification: a delivery status, or a diagnostic category.</summary>
@@ -73,6 +73,9 @@ public sealed class TimelineEntry
 
     /// <summary>A fixed plain-language next step, when there is one.</summary>
     public string? Hint { get; init; }
+
+    /// <summary>For a notification delivery: the channel it went through.</summary>
+    public NotificationChannelKind? Channel { get; init; }
 
     /// <summary>For renewal entries, the other request.</summary>
     public Guid? RelatedRequestId { get; init; }

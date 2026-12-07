@@ -110,7 +110,7 @@ internal static class CertMetadataCommands
         return 0;
     }
 
-    private static async Task WriteFieldsAsync(TextWriter output, CertificateMetadata m)
+    internal static async Task WriteFieldsAsync(TextWriter output, CertificateMetadata m)
     {
         static string Show(string? value) => string.IsNullOrEmpty(value) ? "Unknown" : value;
         await output.WriteLineAsync($"  Owner Team         : {Show(m.OwnerTeam)}");

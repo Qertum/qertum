@@ -11,13 +11,14 @@
 @import url('brand.css');
 
 :root {
-    /* ── Qertum brand palette (as on qertum.com): ink and paper, mint accent ── */
+    /* ── Qertum brand palette (as on qertum.com): ink and paper; 1.1 app colours below ── */
     --ink: 12, 16, 15;            /* #0C100F */
     --paper: 245, 247, 245;       /* #F5F7F5 */
-    --primary: 20, 223, 186;      /* #14DFBA mint */
-    --primary-light: 110, 236, 211;
-    --primary-dark: 14, 178, 149;
-    --on-primary: var(--ink);     /* text on a mint fill: ink, never white */
+    /* App accent (1.1): blue, so the 1.1 app reads new; the website keeps mint. */
+    --primary: 76, 141, 255;      /* #4C8DFF blue */
+    --primary-light: 138, 180, 255;
+    --primary-dark: 47, 111, 224;
+    --on-primary: var(--ink);     /* text on a blue fill: ink, never white (white fails contrast) */
     --gray-50: 249, 250, 251;
     --gray-100: 243, 244, 246;
     --gray-200: 229, 231, 235;
@@ -28,12 +29,13 @@
     --gray-700: 209, 213, 219;
     --gray-800: 31, 41, 55;
     --gray-900: 17, 24, 39;
-    /* Surfaces are paper mixed into ink, as on the website (4 % and 8 %). */
-    --dark-bg-primary: 12, 16, 15;
-    --dark-bg-secondary: 21, 25, 24;
-    --dark-bg-card: 31, 34, 33;
-    --success: 20, 223, 186;      /* the brand accent doubles as "valid / issued" */
-    --success-light: 110, 236, 211;
+    /* App surfaces (1.1): navy ink, away from the website's neutral ink so the 1.1 app reads new.
+       --ink stays the brand value (text on accent fills, overlays). */
+    --dark-bg-primary: 11, 16, 32;    /* #0B1020 */
+    --dark-bg-secondary: 18, 26, 46;  /* #121A2E */
+    --dark-bg-card: 27, 37, 64;       /* #1B2540 */
+    --success: 61, 220, 132;      /* green #3DDC84: "valid / issued" (the website's mint reads cold on navy) */
+    --success-light: 139, 235, 180;
     --warning: 232, 168, 56;
     --warning-light: 245, 205, 120;
     --error: 201, 72, 90;         /* brand red #C9485A */
@@ -53,10 +55,10 @@
     --bg-card-hover: rgb(var(--dark-bg-card));
     --bg-glass: rgba(var(--paper), 0.04);
     --bg-glass-strong: rgba(var(--paper), 0.08);
-    --bg-glass-border: rgba(var(--paper), 0.10);
-    --bg-glass-border-strong: rgba(var(--paper), 0.20);
+    --bg-glass-border: rgba(var(--primary), 0.14);
+    --bg-glass-border-strong: rgba(var(--primary), 0.26);
     --glass-blur: none;
-    --border-subtle: rgba(var(--paper), 0.08);
+    --border-subtle: rgba(var(--primary), 0.08);
 
     /* Text: paper, 72 % and the brand muted */
     --text-primary: rgb(var(--paper));
@@ -89,10 +91,10 @@
     --shadow-glow-amber: none;
     --shadow-glow-rose: none;
 
-    /* Borders & radii: 8 px and 4 px, as on the website */
+    /* Borders & radii: 8 px and 4 px, as on the website; lines are the blue accent at 14 % on the navy surfaces */
     --border-radius: var(--radius-lg);
     --border-radius-lg: var(--radius-xl);
-    --border-color: rgba(var(--paper), 0.10);
+    --border-color: rgba(var(--primary), 0.14);
     --radius-sm: 4px;
     --radius-md: 6px;
     --radius-lg: 8px;

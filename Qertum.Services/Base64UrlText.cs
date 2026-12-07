@@ -15,6 +15,12 @@ namespace Qertum.Services;
 /// would reject essentially every real EST CSR. Padding is optional on input; it is recomputed.
 /// </para>
 /// <para>
+/// The leniency stops at the alphabet. The last character of an input whose length is not a
+/// multiple of four carries bits that belong to no byte; they must be zero, as every encoder
+/// writes them, and <see cref="Decode"/> throws <see cref="FormatException"/> otherwise (the
+/// .NET 11 decoder's rule). One value then has one spelling, which is what a signed JWS input needs.
+/// </para>
+/// <para>
 /// <see cref="Encode"/> emits strict, unpadded base64url — the only form ACME accepts on the
 /// wire.
 /// </para>

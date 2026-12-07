@@ -1,12 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <InformationalVersion Condition="'$(QertumReleaseBuild)' != 'true'">dev</InformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="QertumReleaseBuild" Value="$(QertumReleaseBuild)" />
+  </ItemGroup>
+  <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>qca</AssemblyName>
     <RootNamespace>Qertum.Cli</RootNamespace>
-    <!-- The released qca is a self-contained single file that must also run where libicu is not installed
+    <!-- The released qca is a Native AOT executable (the release builds each platform on its own OS).
+         Set here, never as a global -p:PublishAot=true: that turns the AOT analyzers on in Services and
+         Contracts, which fail on server code qca never runs. -->
+    <PublishAot>true</PublishAot>
+    <!-- The released qca must also run where libicu is not installed
          (minimal containers, CI runners): without this it stops at start with "Couldn't find a valid ICU
          package". qca prints no culture-specific text; IDN conversion and time zones work without ICU. -->
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- qca is published with Native AOT: the trim and AOT analyzers make a reflection-based JSON call or other
+         AOT-unsafe API a build error in every build, not only a warning at publish or a failure at run time. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

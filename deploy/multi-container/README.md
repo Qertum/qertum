@@ -117,6 +117,16 @@ trusted network. To have it serve TLS itself, add a compose override for `acmese
 `Kestrel__Certificates__Default__KeyPath`, and mounts the PEM files, and set `ACME_SCHEME=https` so the
 directory, the order links and the enrollment wizard advertise `https`.
 
+## Email notifications (SMTP)
+
+Email notifications stay off until an SMTP server is configured. Set the same
+`Notifications__Email__Smtp__*` variables (`Host`, `Port`, `Security`, `Username`, `Password`,
+`FromAddress`, `FromName`, `TimeoutSeconds`) on **both** `apiservice` (which decides whether email
+targets may be saved) and `queueconsumer` (which sends), and optionally `Notifications__PublicWebUrl` on
+`queueconsumer` for links back to the web UI. Keep the password in an env file outside version control.
+`Security=None` sends mail and credentials in clear text and is logged as a warning. Defaults are in the
+wiki's Configuration Reference and the single-container README.
+
 ## TPM key custody
 
 `LocalTpm` needs the TPM device and its group in **every** container that builds the key ring, so

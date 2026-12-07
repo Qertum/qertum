@@ -18,6 +18,18 @@ public sealed class WebhookEventCatalogTests
     }
 
     [Fact]
+    public void EveryEventHasATitle()
+    {
+        foreach (var eventName in WellKnownWebhookEvents.All)
+        {
+            Assert.True(WebhookEventTitles.All.TryGetValue(eventName, out var title), $"{eventName} has no title.");
+            Assert.False(string.IsNullOrWhiteSpace(title));
+        }
+
+        Assert.Empty(WebhookEventTitles.All.Keys.Except(WellKnownWebhookEvents.All));
+    }
+
+    [Fact]
     public void FamilyEventSetsPartitionAll()
     {
         var union = Enum.GetValues<WebhookEventFamily>()

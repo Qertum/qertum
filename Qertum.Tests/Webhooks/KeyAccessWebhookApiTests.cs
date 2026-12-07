@@ -61,26 +61,15 @@ public sealed class KeyAccessWebhookApiTests
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-        db.Webhooks.Add(new Webhook
-        {
-            Id = new WebhookId(Guid.NewGuid()),
-            Name = $"hook-{family}",
-            Url = url,
-            Family = family,
-            EventsJson = "[]",
-            IsEnabled = true,
-            CreatedAtUtc = DateTime.UtcNow,
-            UpdatedAtUtc = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync(ct);
+        await Qertum.Tests.Notifications.NotificationSeed.WebhookSubscriptionAsync(db, family, url, ct: ct);
     }
 
-    private static async Task<List<WebhookDelivery>> DeliveriesAsync(
+    private static async Task<List<NotificationDelivery>> DeliveriesAsync(
         WebApplicationFactory<ApiServiceProgram> factory, CancellationToken ct)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
-        return await db.WebhookDeliveries.AsNoTracking().ToListAsync(ct);
+        return await db.NotificationDeliveries.AsNoTracking().ToListAsync(ct);
     }
 
     [Fact]

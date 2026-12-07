@@ -59,6 +59,11 @@ public static class AuditActionSubjects
         ["WebhookDestinationRuleToggled"] = LifecycleSubjectTypes.WebhookDestinationRule,
         ["WebhookDestinationRuleDeleted"] = LifecycleSubjectTypes.WebhookDestinationRule,
 
+        ["NotificationSubscriptionCreated"] = LifecycleSubjectTypes.NotificationSubscription,
+        ["NotificationSubscriptionUpdated"] = LifecycleSubjectTypes.NotificationSubscription,
+        ["NotificationSubscriptionDeleted"] = LifecycleSubjectTypes.NotificationSubscription,
+        ["NotificationTestSent"] = LifecycleSubjectTypes.NotificationSubscription,
+
         ["IssuerRegistered"] = LifecycleSubjectTypes.Issuer,
         ["IssuerCreated"] = LifecycleSubjectTypes.Issuer,
         ["IssuerCertificateInstalled"] = LifecycleSubjectTypes.Issuer,

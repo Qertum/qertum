@@ -20,7 +20,7 @@ const string aspireApiClientSecret = "aspire-dev-api-introspection-secret";
 // Identity provider — OpenIddict-backed IDM. Browser-reachable via service discovery URL.
 // Its data path is pinned beside the AppHost binaries so local runs and the integration
 // tests share one users.json/clients.json/identity.db across restarts.
-var identityService = builder.AddProject<Projects.Qertum_IdentityService>("identityservice")
+var identityService = builder.AddDotnetProject("identityservice", "../Qertum.IdentityService/Qertum.IdentityService.csproj")
     .WithExternalHttpEndpoints()
     .WithEnvironment("IdentityService__ApiClientSecret", aspireApiClientSecret)
     .WithEnvironment("IdentityService__DataPath",
@@ -35,7 +35,7 @@ var identityService = builder.AddProject<Projects.Qertum_IdentityService>("ident
 // Register the API service and provide its database connection string and health endpoint.
 // The API validates bearer tokens against the identity service's JWKS, so it needs the
 // issuer URL but no shared secret.
-var apiService = builder.AddProject<Projects.Qertum_ApiService>("apiservice")
+var apiService = builder.AddDotnetProject("apiservice", "../Qertum.ApiService/Qertum.ApiService.csproj")
     .WithEnvironment("ConnectionStrings__CertificateRequests", certificateRequestsConnectionString)
     .WithReference(identityService)
     .WaitFor(identityService)
@@ -48,14 +48,14 @@ apiService.WithEnvironment("Identity__Authority", identityService.GetEndpoint("h
 // Register the queue consumer and delay its startup until the API service is ready.
 // The consumer shares the cache so that finalising a revocation can evict the published CRL
 // instead of leaving relying parties with a stale one until its TTL runs out.
-builder.AddProject<Projects.Qertum_QueueConsumer>("queueconsumer")
+builder.AddDotnetProject("queueconsumer", "../Qertum.QueueConsumer/Qertum.QueueConsumer.csproj")
     .WithEnvironment("ConnectionStrings__CertificateRequests", certificateRequestsConnectionString)
     .WithReference(cache)
     .WaitFor(cache)
     .WaitFor(apiService);
 
 // ACME server — shares the same SQLite database; waits for ApiService so the DB migration runs first.
-var acmeService = builder.AddProject<Projects.Qertum_AcmeService>("acmeservice")
+var acmeService = builder.AddDotnetProject("acmeservice", "../Qertum.AcmeService/Qertum.AcmeService.csproj")
     .WithExternalHttpEndpoints()
     .WithEnvironment("ConnectionStrings__CertificateRequests", certificateRequestsConnectionString)
     .WithReference(cache)
@@ -66,7 +66,7 @@ acmeService.WithEnvironment("Acme__BaseUrl", acmeService.GetEndpoint("https"));
 
 // EST server (RFC 7030) — shares the same SQLite database; independent tier like acmeService,
 // not waited-on by the Aspire integration fixture.
-var estService = builder.AddProject<Projects.Qertum_EstService>("estservice")
+var estService = builder.AddDotnetProject("estservice", "../Qertum.EstService/Qertum.EstService.csproj")
     .WithExternalHttpEndpoints()
     .WithEnvironment("ConnectionStrings__CertificateRequests", certificateRequestsConnectionString)
     .WithReference(cache)
@@ -83,7 +83,7 @@ apiService
         ReferenceExpression.Create($"{estService.GetEndpoint("https")}/.well-known/est"));
 
 // Register the Blazor frontend, expose HTTP endpoints externally, and wire it to the API service.
-var webFrontend = builder.AddProject<Projects.Qertum_Web>("webfrontend")
+var webFrontend = builder.AddDotnetProject("webfrontend", "../Qertum.Web/Qertum.Web.csproj")
     .WithExternalHttpEndpoints()
     .WithReference(apiService)
     .WithReference(identityService)

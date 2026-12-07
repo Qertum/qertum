@@ -90,7 +90,7 @@ public sealed class EstEnrollmentRoute
 }
 
 /// <summary>Task-level reason a requester wants a certificate.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<EnrollmentPurpose>))]
 public enum EnrollmentPurpose
 {
     /// <summary>TLS server certificate.</summary>

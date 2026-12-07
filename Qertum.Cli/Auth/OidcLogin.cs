@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Qertum.Cli.Api;
 
 namespace Qertum.Cli.Auth;
 
@@ -9,7 +10,6 @@ internal static class OidcLogin
     private const string CliClientId = "qca";
     private const string Scope = "openid profile roles qertum-api offline_access";
 
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private static readonly HttpClient Http = new();
 
@@ -76,7 +76,7 @@ internal static class OidcLogin
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Token refresh failed ({(int)response.StatusCode}): {body}");
 
-        var tokens = JsonSerializer.Deserialize<TokenResponse>(body, JsonOptions)
+        var tokens = JsonSerializer.Deserialize(body, CliJsonContext.Default.OidcTokenResponse)
             ?? throw new InvalidOperationException("Invalid token response from server.");
 
         return new CachedSession
@@ -113,7 +113,7 @@ internal static class OidcLogin
         }
     }
 
-    private static async Task<DiscoveryDocument> DiscoverAsync(string identityUrl, CancellationToken ct)
+    private static async Task<OidcDiscoveryDocument> DiscoverAsync(string identityUrl, CancellationToken ct)
     {
         var url = $"{identityUrl}/.well-known/openid-configuration";
 
@@ -123,7 +123,7 @@ internal static class OidcLogin
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"OIDC discovery failed at {url} ({(int)response.StatusCode}): {body}");
 
-        return JsonSerializer.Deserialize<DiscoveryDocument>(body, JsonOptions)
+        return JsonSerializer.Deserialize(body, CliJsonContext.Default.OidcDiscoveryDocument)
             ?? throw new InvalidOperationException("Invalid OIDC discovery document.");
     }
 
@@ -141,7 +141,7 @@ internal static class OidcLogin
         return fields;
     }
 
-    private static async Task<DeviceAuthorizationResponse> RequestDeviceAuthorizationAsync(
+    private static async Task<OidcDeviceAuthorizationResponse> RequestDeviceAuthorizationAsync(
         string deviceAuthEndpoint,
         string? acrValues,
         int? maxAgeSeconds,
@@ -155,13 +155,13 @@ internal static class OidcLogin
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Device authorization failed ({(int)response.StatusCode}): {body}");
 
-        return JsonSerializer.Deserialize<DeviceAuthorizationResponse>(body, JsonOptions)
+        return JsonSerializer.Deserialize(body, CliJsonContext.Default.OidcDeviceAuthorizationResponse)
             ?? throw new InvalidOperationException("Invalid device authorization response.");
     }
 
-    private static async Task<TokenResponse> PollForTokenAsync(
+    private static async Task<OidcTokenResponse> PollForTokenAsync(
         string tokenEndpoint,
-        DeviceAuthorizationResponse deviceResponse,
+        OidcDeviceAuthorizationResponse deviceResponse,
         CancellationToken ct)
     {
         var interval = TimeSpan.FromSeconds(Math.Max(deviceResponse.Interval, 5));
@@ -182,7 +182,7 @@ internal static class OidcLogin
             var body = await response.Content.ReadAsStringAsync(ct);
 
             if (response.IsSuccessStatusCode)
-                return JsonSerializer.Deserialize<TokenResponse>(body, JsonOptions)
+                return JsonSerializer.Deserialize(body, CliJsonContext.Default.OidcTokenResponse)
                     ?? throw new InvalidOperationException("Invalid token response.");
 
             using var errDoc = JsonDocument.Parse(body);
@@ -229,25 +229,27 @@ internal static class OidcLogin
             // Browser launch failed; the URL was already printed above.
         }
     }
-
-    private sealed record DiscoveryDocument(
-        [property: JsonPropertyName("authorization_endpoint")] string AuthorizationEndpoint,
-        [property: JsonPropertyName("token_endpoint")] string TokenEndpoint,
-        [property: JsonPropertyName("device_authorization_endpoint")] string DeviceAuthorizationEndpoint,
-        [property: JsonPropertyName("end_session_endpoint")] string? EndSessionEndpoint,
-        [property: JsonPropertyName("revocation_endpoint")] string? RevocationEndpoint);
-
-    private sealed record DeviceAuthorizationResponse(
-        [property: JsonPropertyName("device_code")] string DeviceCode,
-        [property: JsonPropertyName("user_code")] string UserCode,
-        [property: JsonPropertyName("verification_uri")] string VerificationUri,
-        [property: JsonPropertyName("verification_uri_complete")] string? VerificationUriComplete,
-        [property: JsonPropertyName("expires_in")] int ExpiresIn,
-        [property: JsonPropertyName("interval")] int Interval);
-
-    private sealed record TokenResponse(
-        [property: JsonPropertyName("access_token")] string AccessToken,
-        [property: JsonPropertyName("refresh_token")] string? RefreshToken,
-        [property: JsonPropertyName("expires_in")] int ExpiresIn,
-        [property: JsonPropertyName("token_type")] string TokenType);
 }
+
+// Wire shapes of the identity provider's discovery, device authorization and token responses (internal so the
+// source-generated CliJsonContext can see them).
+internal sealed record OidcDiscoveryDocument(
+    [property: JsonPropertyName("authorization_endpoint")] string AuthorizationEndpoint,
+    [property: JsonPropertyName("token_endpoint")] string TokenEndpoint,
+    [property: JsonPropertyName("device_authorization_endpoint")] string DeviceAuthorizationEndpoint,
+    [property: JsonPropertyName("end_session_endpoint")] string? EndSessionEndpoint,
+    [property: JsonPropertyName("revocation_endpoint")] string? RevocationEndpoint);
+
+internal sealed record OidcDeviceAuthorizationResponse(
+    [property: JsonPropertyName("device_code")] string DeviceCode,
+    [property: JsonPropertyName("user_code")] string UserCode,
+    [property: JsonPropertyName("verification_uri")] string VerificationUri,
+    [property: JsonPropertyName("verification_uri_complete")] string? VerificationUriComplete,
+    [property: JsonPropertyName("expires_in")] int ExpiresIn,
+    [property: JsonPropertyName("interval")] int Interval);
+
+internal sealed record OidcTokenResponse(
+    [property: JsonPropertyName("access_token")] string AccessToken,
+    [property: JsonPropertyName("refresh_token")] string? RefreshToken,
+    [property: JsonPropertyName("expires_in")] int ExpiresIn,
+    [property: JsonPropertyName("token_type")] string TokenType);

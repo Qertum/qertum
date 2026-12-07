@@ -5,7 +5,7 @@ namespace Qertum.Services;
 internal sealed class CertificateTemplateService(
     CertificateRequestDbContext db,
     IAuditLogService auditLog,
-    IWebhookService webhookService,
+    INotificationPublisher webhookService,
     TimeProvider? timeProvider = null) : ICertificateTemplateService
 {
     // Time is read through TimeProvider so expiry and scheduling can be tested with a fake clock;

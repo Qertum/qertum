@@ -72,6 +72,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<ImportCaRequest>, ImportCaRequestValidator>();
         services.AddSingleton<IValidator<SaveCertificateTemplateRequest>, SaveCertificateTemplateRequestValidator>();
         services.AddSingleton<IValidator<SaveWebhookRequest>, SaveWebhookRequestValidator>();
+        services.AddSingleton<IValidator<SaveNotificationSubscriptionRequest>, SaveNotificationSubscriptionRequestValidator>();
         services.AddSingleton<IValidator<CreateEstEnrollmentCredentialRequest>, CreateEstEnrollmentCredentialRequestValidator>();
         services.AddSingleton<IValidator<SaveIssuancePolicyRequest>, SaveIssuancePolicyRequestValidator>();
         services.AddSingleton<IValidator<SaveIssuancePolicyDraftRequest>, SaveIssuancePolicyDraftRequestValidator>();
@@ -81,7 +82,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICertificateRequestService, CertificateRequestService>();
         services.AddScoped<CertificateInventoryService>();
         services.AddScoped<IPqcMigrationReportService, PqcMigrationReportService>();
-        services.AddScoped<IWebhookService, WebhookService>();
+        // One instance per scope behind both interfaces: EnqueueEventOrThrowAsync detaches its own half-written rows.
+        services.AddScoped<NotificationService>();
+        services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
+        services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());
+        services.AddSingleton<INotificationChannel, WebhookNotificationChannel>();
+        services.AddSingleton<INotificationChannel, EmailNotificationChannel>();
         services.AddScoped<Notices.INoticeQueryService, Notices.NoticeQueryService>();
         services.AddScoped<CertificateNotes.ICertificateNoteService, CertificateNotes.CertificateNoteService>();
         services.AddScoped<IWebhookDestinationPolicyService, WebhookDestinationPolicyService>();

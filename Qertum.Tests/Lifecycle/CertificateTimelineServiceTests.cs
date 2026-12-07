@@ -124,12 +124,14 @@ public sealed class CertificateTimelineServiceTests
         var database = SharedInMemoryDatabase.Create(createSchema: true);
         await using var db = database.CreateContext();
         var request = IssuedRequest("web.example.com", createdAt: T0);
-        var webhook = new Webhook { Id = new WebhookId(Guid.NewGuid()), Name = "hook", Url = "https://hook.invalid/", EventsJson = "[]", IsEnabled = true };
+        var subscriptionId = new NotificationSubscriptionId(Guid.NewGuid());
+        var target = new WebhookTarget { Id = new NotificationTargetId(Guid.NewGuid()), SubscriptionId = subscriptionId, Url = "https://hook.invalid/" };
         db.CertificateRequests.Add(request);
-        db.Webhooks.Add(webhook);
-        db.WebhookDeliveries.Add(new WebhookDelivery
+        db.NotificationSubscriptions.Add(new NotificationSubscription { Id = subscriptionId, Name = "hook", Targets = [target] });
+        db.NotificationDeliveries.Add(new NotificationDelivery
         {
-            Id = Guid.NewGuid(), WebhookId = webhook.Id, EventType = "Issued", ResourceId = request.Id,
+            Id = Guid.NewGuid(), SubscriptionId = subscriptionId, TargetId = target.Id, Channel = NotificationChannelKind.Webhook,
+            EventType = "Issued", ResourceId = request.Id,
             Payload = "{\"secret\":\"never shown\"}", ResolvedUrl = "https://hook.invalid/?q=never",
             Status = "Failed", AttemptCount = 5, LastErrorMessage = "HTTP 500", CreatedAtUtc = T0.AddHours(1)
         });

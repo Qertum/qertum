@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>What a PQC stage would do to one classical certificate or request.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<PqcVerdictKind>))]
 public enum PqcVerdictKind
 {
     /// <summary>Accepted; at Observe an event is recorded, at Off nothing is.</summary>

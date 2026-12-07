@@ -1,8 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <EmbeddedResource Include="../docs/release-notes/*.md" LogicalName="Qertum.ReleaseNotes.%(Filename)%(Extension)" />
+    <AssemblyMetadata Include="QertumReleaseBuild" Value="$(QertumReleaseBuild)" />
     <ProjectReference Include="..\Qertum.ServiceDefaults\Qertum.ServiceDefaults.csproj" />
     <ProjectReference Include="..\Qertum.Services\Qertum.Services.csproj" />
   </ItemGroup>
+
+  <Target Name="ValidateReleaseNotes" BeforeTargets="BeforeBuild" Condition="'$(QertumReleaseBuild)' == 'true'">
+    <Error Condition="'$(SourceRevisionId)' == ''" Text="Release build requires a source revision." />
+    <Error Condition="!Exists('../docs/release-notes/$(Version).md')" Text="Release notes for $(Version) are missing." />
+    <ItemGroup><_ReleaseNotesFile Include="../docs/release-notes/*.md" /></ItemGroup>
+    <Error Condition="$([System.IO.File]::ReadAllBytes('%(_ReleaseNotesFile.FullPath)').Length) &gt; 262144"
+           Text="Release notes %(_ReleaseNotesFile.Filename) exceed 256 KiB." />
+    <ReadLinesFromFile File="../docs/release-notes/$(Version).md">
+      <Output TaskParameter="Lines" ItemName="_ReleaseNotesLines" />
+    </ReadLinesFromFile>
+    <Error Condition="'@(_ReleaseNotesLines->WithMetadataValue('Identity', '## Qertum $(Version)'))' == ''"
+           Text="Release notes do not identify version $(Version)." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

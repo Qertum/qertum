@@ -159,15 +159,16 @@ public sealed class CertificateTimelineService(CertificateRequestDbContext db) :
         }).ToList();
 
         // Payload and ResolvedUrl are never selected: the same rule the attention view follows.
-        var deliveries = await db.WebhookDeliveries.AsNoTracking()
+        var deliveries = await db.NotificationDeliveries.AsNoTracking()
             .Where(d => d.ResourceId == subjectId)
-            .Select(d => new { d.EventType, d.Status, d.AttemptCount, d.NextAttemptAfterUtc, d.LastErrorMessage, d.CreatedAtUtc })
+            .Select(d => new { d.Channel, d.EventType, d.Status, d.AttemptCount, d.NextAttemptAfterUtc, d.LastErrorMessage, d.CreatedAtUtc })
             .ToListAsync(cancellationToken);
         if (access.CanEditSettings)
             entries.AddRange(deliveries.Select(d => new TimelineEntry
             {
                 OccurredAtUtc = d.CreatedAtUtc,
                 Kind = TimelineEntryKind.WebhookDelivery,
+                Channel = d.Channel,
                 Action = d.EventType,
                 Category = d.Status,
                 Detail = d.Status == "Pending"

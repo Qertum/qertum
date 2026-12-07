@@ -734,14 +734,16 @@ else
             if (caPem is not null) pem = pem.TrimEnd() + "\n" + caPem;
         }
         var bytes = Encoding.ASCII.GetBytes(pem);
-        await JS.InvokeVoidAsync("downloadFile", SafeFilename(".crt"), "application/x-pem-file", Convert.ToBase64String(bytes));
+        if (!await JS.DownloadFileAsync(SafeFilename(".crt"), "application/x-pem-file", bytes))
+            actionError = FileDownload.Refused;
     }
 
     private async Task DownloadDer()
     {
         showDownloadMenu = false;
         var der = parsedCertificate!.Export(X509ContentType.Cert);
-        await JS.InvokeVoidAsync("downloadFile", SafeFilename(".cer"), "application/x-x509-ca-cert", Convert.ToBase64String(der));
+        if (!await JS.DownloadFileAsync(SafeFilename(".cer"), "application/x-x509-ca-cert", der))
+            actionError = FileDownload.Refused;
     }
 
     private async Task DownloadPkcs7()
@@ -754,14 +756,16 @@ else
             if (caPem is not null) collection.Add(X509Certificate2.CreateFromPem(caPem));
         }
         var p7b = collection.Export(X509ContentType.Pkcs7)!;
-        await JS.InvokeVoidAsync("downloadFile", SafeFilename(".p7b"), "application/x-pkcs7-certificates", Convert.ToBase64String(p7b));
+        if (!await JS.DownloadFileAsync(SafeFilename(".p7b"), "application/x-pkcs7-certificates", p7b))
+            actionError = FileDownload.Refused;
     }
 
     private async Task DownloadPqcPem()
     {
         string pem = certificate!.PqcCertificatePem!;
         var bytes = Encoding.ASCII.GetBytes(pem);
-        await JS.InvokeVoidAsync("downloadFile", SafeFilename("-pqc.crt"), "application/x-pem-file", Convert.ToBase64String(bytes));
+        if (!await JS.DownloadFileAsync(SafeFilename("-pqc.crt"), "application/x-pem-file", bytes))
+            actionError = FileDownload.Refused;
     }
 
     /// <summary>
@@ -778,10 +782,8 @@ else
             return;
         }
 
-        await JS.InvokeVoidAsync("downloadFile",
-            SafeFilename(pqc ? "-pqc.key" : ".key"),
-            "application/x-pem-file",
-            Convert.ToBase64String(key));
+        if (!await JS.DownloadFileAsync(SafeFilename(pqc ? "-pqc.key" : ".key"), "application/x-pem-file", key))
+            actionError = FileDownload.Refused;
     }
 
     private void ShowPfxModal()
@@ -817,7 +819,8 @@ else
         }
         else
         {
-            await JS.InvokeVoidAsync("downloadFile", SafeFilename(".pfx"), "application/x-pkcs12", Convert.ToBase64String(pfx));
+            if (!await JS.DownloadFileAsync(SafeFilename(".pfx"), "application/x-pkcs12", pfx))
+                actionError = FileDownload.Refused;
         }
 
         pfxPassword = null;

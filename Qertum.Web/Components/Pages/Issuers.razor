@@ -410,8 +410,11 @@ else
         }
     }
 
-    private async Task SaveFileAsync(byte[] bytes, string filename, string contentType) =>
-        await JS.InvokeVoidAsync("downloadFile", filename, contentType, Convert.ToBase64String(bytes));
+    private async Task SaveFileAsync(byte[] bytes, string filename, string contentType)
+    {
+        if (!await JS.DownloadFileAsync(filename, contentType, bytes))
+            error = FileDownload.Refused;
+    }
 
     private static string FileStem(IssuerResponse issuer) =>
         new string(issuer.Name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray()).Trim('-') is { Length: > 0 } stem

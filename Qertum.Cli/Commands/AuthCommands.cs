@@ -1,12 +1,12 @@
 using System.CommandLine;
 using System.Text.Json;
+using Qertum.Cli.Api;
 using Qertum.Cli.Auth;
 
 namespace Qertum.Cli.Commands;
 
 internal static class AuthCommands
 {
-    private static readonly JsonSerializerOptions JsonPrint = new() { WriteIndented = true };
 
     private const string LoginHelp =
         "Sign in with the OAuth device authorization flow and save the session.\n\n" +
@@ -161,14 +161,9 @@ internal static class AuthCommands
 
                 if (format == "json")
                 {
-                    Console.WriteLine(JsonSerializer.Serialize(new
-                    {
-                        mode = "explicit",
-                        username,
-                        roles,
-                        expiresAt = expiry?.ToString("o"),
-                        status = expired ? "expired" : "valid"
-                    }, JsonPrint));
+                    Console.WriteLine(JsonSerializer.Serialize(
+                        new AuthStatusExplicit("explicit", username, roles, expiry?.ToString("o"), expired ? "expired" : "valid"),
+                        CliJson.PrintInfo<AuthStatusExplicit>()));
                     return 0;
                 }
 
@@ -184,7 +179,7 @@ internal static class AuthCommands
             if (session is null)
             {
                 Console.WriteLine(format == "json"
-                    ? JsonSerializer.Serialize(new { loggedIn = false }, JsonPrint)
+                    ? JsonSerializer.Serialize(new AuthStatusLoggedOut(false), CliJson.PrintInfo<AuthStatusLoggedOut>())
                     : "Not logged in. Run 'qertum auth login' to authenticate.");
                 return 1;
             }
@@ -196,18 +191,10 @@ internal static class AuthCommands
 
             if (format == "json")
             {
-                Console.WriteLine(JsonSerializer.Serialize(new
-                {
-                    mode = "cached",
-                    loggedIn = true,
-                    username = session.Username,
-                    roles = tokenRoles,
-                    apiUrl = session.ApiUrl,
-                    identityUrl = session.IdentityUrl,
-                    expiresAt = session.ExpiresAt.ToString("o"),
-                    status = statusText,
-                    cacheFile = TokenCache.CacheFilePath
-                }, JsonPrint));
+                Console.WriteLine(JsonSerializer.Serialize(
+                    new AuthStatusCached("cached", true, session.Username, tokenRoles, session.ApiUrl, session.IdentityUrl,
+                        session.ExpiresAt.ToString("o"), statusText, TokenCache.CacheFilePath),
+                    CliJson.PrintInfo<AuthStatusCached>()));
                 return 0;
             }
 

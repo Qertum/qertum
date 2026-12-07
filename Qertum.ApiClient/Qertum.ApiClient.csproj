@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- qca is published with Native AOT and uses this library: the trim and AOT analyzers make any
+         reflection-based JSON call or other AOT-unsafe API a build error here, not a failure at run time. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Qertum.Contracts\Qertum.Contracts.csproj" />
   </ItemGroup>

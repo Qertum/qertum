@@ -49,7 +49,7 @@ public interface IIssuancePolicyManagementService
 internal sealed class IssuancePolicyManagementService(
     CertificateRequestDbContext db,
     IAuditLogService auditLog,
-    IWebhookService webhookService,
+    INotificationPublisher webhookService,
     TimeProvider? timeProvider = null) : IIssuancePolicyManagementService
 {
     // Time is read through TimeProvider so expiry and scheduling can be tested with a fake clock;

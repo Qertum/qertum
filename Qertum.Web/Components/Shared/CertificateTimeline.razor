@@ -273,7 +273,7 @@
     {
         TimelineEntryKind.Renewal when entry.Action == "RenewedFrom" => "Renewed from an earlier certificate",
         TimelineEntryKind.Renewal => "Renewed as a new certificate",
-        TimelineEntryKind.WebhookDelivery => $"Webhook delivery: {entry.Action}",
+        TimelineEntryKind.WebhookDelivery => $"{(entry.Channel == NotificationChannelKind.Email ? "Email" : "Webhook")} delivery: {entry.Action}",
         TimelineEntryKind.Note => "Note",
         _ => entry.Action,
     };
@@ -281,7 +281,7 @@
     private static string DescribeWithheld(WithheldTimelineSection section) => section.Section switch
     {
         TimelineSection.KeyExports => $"{section.Count} key export(s) (owner or administrator only)",
-        TimelineSection.WebhookDeliveries => $"{section.Count} webhook deliveries (needs settings.edit)",
+        TimelineSection.WebhookDeliveries => $"{section.Count} notification deliveries (needs settings.edit)",
         TimelineSection.Diagnostics => $"{section.Count} diagnostic event(s) (needs settings.edit)",
         _ => section.Section.ToString(),
     };

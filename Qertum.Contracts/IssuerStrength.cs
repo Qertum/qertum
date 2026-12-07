@@ -5,7 +5,7 @@ namespace Qertum.Services;
 /// What the CA does when a certificate's key claims a higher NIST post-quantum security level than the
 /// key of the CA that signs it (<see cref="IssuerStrength"/>). Stored and serialized as the name.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<IssuerStrengthMode>))]
 public enum IssuerStrengthMode
 {
     /// <summary>The comparison is not made.</summary>

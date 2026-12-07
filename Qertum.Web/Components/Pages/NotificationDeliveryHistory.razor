@@ -1,0 +1,80 @@
+@using Qertum.Services
+@inject CertificateRequestsApiClient CertificateRequestsApiClient
+
+@* Recent deliveries of one channel: never the payload, URL or recipients (the API does not return them). *@
+<section class="form-card form-card-full table-card animate-in mb-3" aria-label="Recent @ChannelName deliveries">
+    @if (error is not null)
+    {
+        <div class="alert alert-danger text-sm m-3" role="alert" data-test="deliveries-error">@error</div>
+    }
+    else if (deliveries is null)
+    {
+        <LoadingState Text="Loading deliveries…" />
+    }
+    else if (deliveries.Count == 0)
+    {
+        <div class="form-help p-3" data-test="no-deliveries">No @ChannelName deliveries yet.</div>
+    }
+    else
+    {
+        <table class="table-dashboard">
+            <thead>
+                <tr>
+                    <th>Queued (UTC)</th>
+                    <th>Subscription</th>
+                    <th>Event</th>
+                    <th>Status</th>
+                    <th>Attempts</th>
+                    <th>Last error</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in deliveries)
+                {
+                    <tr>
+                        <td>@d.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@(SubscriptionNames?.GetValueOrDefault(d.SubscriptionId) ?? "(deleted)")</td>
+                        <td>@d.EventType@(d.ResourceName is { Length: > 0 } name ? $" · {name}" : "")</td>
+                        <td>
+                            <span class="badge badge-sm @(d.Status switch { "Delivered" => "badge-success", "Failed" => "badge-danger", _ => "badge-warning" })">
+                                @d.Status.ToLowerInvariant()
+                            </span>
+                        </td>
+                        <td>@d.AttemptCount</td>
+                        <td class="cell-clip"><span class="cell-detail" title="@d.LastErrorMessage">@(d.LastErrorMessage ?? "—")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public NotificationChannelKind Channel { get; set; }
+
+    [Parameter]
+    public IReadOnlyDictionary<NotificationSubscriptionId, string>? SubscriptionNames { get; set; }
+
+    private IReadOnlyList<NotificationDeliveryResponse>? deliveries;
+    private string? error;
+    private NotificationChannelKind? loaded;
+
+    private string ChannelName => Channel == NotificationChannelKind.Email ? "email" : "webhook";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loaded == Channel) return;
+        loaded = Channel;
+        deliveries = null;
+        error = null;
+        try
+        {
+            deliveries = await CertificateRequestsApiClient.GetNotificationDeliveriesAsync(channel: Channel, take: 50);
+        }
+        catch (Exception ex)
+        {
+            error = ex.WithCorrelationId($"Deliveries unavailable: {ex.Message}");
+        }
+    }
+}

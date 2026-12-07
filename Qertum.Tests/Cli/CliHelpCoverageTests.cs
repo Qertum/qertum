@@ -85,7 +85,7 @@ public sealed class CliHelpCoverageTests
     [Fact]
     public void StateChangingCommandsSaySoInTheirDescription()
     {
-        var readOnlyNames = new[] { "list", "show", "info", "status", "me", "versions", "history", "report", "activity", "inventory", "trust-bundle", "request", "doctor", "verify", "checkpoint" };
+        var readOnlyNames = new[] { "list", "show", "info", "status", "me", "version", "versions", "history", "report", "activity", "inventory", "trust-bundle", "request", "doctor", "verify", "checkpoint", "get", "deliveries", "channels" };
         foreach (var (path, command) in Walk(CliRoot.Build(), "qca"))
         {
             if (command.Subcommands.Count > 0) continue;

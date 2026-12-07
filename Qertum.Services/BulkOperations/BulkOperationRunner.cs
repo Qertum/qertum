@@ -17,7 +17,7 @@ public sealed class BulkOperationRunner(
     CertificateRequestDbContext db,
     IBulkItemActions actions,
     IAuditLogService auditLog,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     ILogger<BulkOperationRunner> logger,
     TimeProvider? timeProvider = null)
 {

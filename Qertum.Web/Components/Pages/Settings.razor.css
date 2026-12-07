@@ -60,56 +60,6 @@
     color: var(--accent-amber);
 }
 
-/* ---- Settings group tabs ---- */
-.settings-tabs {
-    display: flex;
-    gap: 0.25rem;
-    max-width: 880px;
-    margin-bottom: 0.5rem;
-    border-bottom: 2px solid var(--border-color);
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.settings-tabs::-webkit-scrollbar {
-    display: none;
-}
-
-.settings-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex-shrink: 0;
-    padding: 0.55rem 0.9rem;
-    margin-bottom: -2px;
-    background: none;
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: var(--text-secondary);
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.settings-tab:hover {
-    color: var(--text-primary);
-}
-
-.settings-tab:focus-visible {
-    outline: 2px solid rgb(var(--primary));
-    outline-offset: -2px;
-    border-radius: 4px;
-}
-
-.settings-tab.active {
-    color: rgb(var(--primary));
-    border-bottom-color: rgb(var(--primary));
-    font-weight: 600;
-}
-
 .settings-tabs-hint {
     max-width: 880px;
     margin-bottom: 1rem;

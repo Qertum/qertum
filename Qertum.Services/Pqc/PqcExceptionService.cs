@@ -25,7 +25,7 @@ public interface IPqcExceptionService
 public sealed class PqcExceptionService(
     CertificateRequestDbContext db,
     IAuditLogService audit,
-    IWebhookService webhooks,
+    INotificationPublisher webhooks,
     TimeProvider? timeProvider = null) : IPqcExceptionService
 {
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;

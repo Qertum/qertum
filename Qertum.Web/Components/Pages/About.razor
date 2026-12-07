@@ -1,0 +1,43 @@
+@page "/about"
+@attribute [Authorize]
+@inject CertificateRequestsApiClient Api
+
+<PageTitle>About — Qertum</PageTitle>
+<PageHeader><Heading>About <em>Qertum</em></Heading></PageHeader>
+
+@if (error)
+{
+    <div class="alert alert-warning" role="alert">Server version is unavailable.</div>
+}
+else if (version is null)
+{
+    <LoadingState Text="Loading version…" />
+}
+else
+{
+    <p>Server version: <strong>@version.Version</strong></p>
+    <p>Build commit: @(version.Commit ?? "Unavailable")</p>
+    <h2>Release notes</h2>
+    @if (version.ReleaseNotes is null)
+    {
+        <p>Release notes are unavailable for this build.</p>
+    }
+    else
+    {
+        <pre class="release-notes">@version.ReleaseNotes</pre>
+    }
+}
+
+@code {
+    private ServerVersionResponse? version;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { version = await Api.GetServerVersionAsync(); error = version is null; }
+        catch (HttpRequestException) { error = true; }
+        catch (ApiProblemException) { error = true; }
+        catch (OperationCanceledException) { error = true; }
+        catch (System.Text.Json.JsonException) { error = true; }
+    }
+}

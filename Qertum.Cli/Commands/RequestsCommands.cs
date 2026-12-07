@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Globalization;
 using System.Text.Json;
 using Qertum.Cli.Api;
 using Qertum.Cli.Auth;
@@ -8,7 +9,6 @@ namespace Qertum.Cli.Commands;
 
 internal static class RequestsCommands
 {
-    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
 
     private static readonly Option<bool> WaitOption = new("--wait")
     {
@@ -30,6 +30,7 @@ internal static class RequestsCommands
     {
         var cmd = new Command("requests", "Certificate request management");
         cmd.Subcommands.Add(BuildList(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        cmd.Subcommands.Add(BuildShow(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         cmd.Subcommands.Add(BuildCreate(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         cmd.Subcommands.Add(BuildApprove(apiUrlOption, identityUrlOption, tokenOption));
         cmd.Subcommands.Add(BuildDeny(apiUrlOption, identityUrlOption, tokenOption));
@@ -87,7 +88,8 @@ internal static class RequestsCommands
             "Reads only; changes nothing. Filtering is done by the server, so --page and --page-size apply to the filtered list.\n" +
             "Needs: certificates.view.\n" +
             "Exit codes: 0 listed (also when nothing matches); 1 not signed in, a call failed or the API was unreachable.\n" +
-            "Output: a table with id, common name, type, algorithm, requester and date; --output json prints the request array of the page.\n" +
+            "Output: a table with id, common name, type, algorithm, validity, requester and date; --output json prints the request array of the page.\n" +
+            "Validity is the requested number of days ('requested'), the template or CA default the request will get ('default'), or for an issued certificate its end date ('until').\n" +
             "Example: qca requests list --status approved --page 2");
         cmd.Options.Add(statusOption);
         cmd.Options.Add(pageOption);
@@ -124,8 +126,8 @@ internal static class RequestsCommands
                 }
 
                 Console.WriteLine(
-                    $"{"ID",-36}  {"Common Name",-28}  {"Type",-14}  {"Algorithm",-14}  {"Requested By",-20}  {"Created",-12}");
-                Console.WriteLine(new string('-', 136));
+                    $"{"ID",-36}  {"Common Name",-28}  {"Type",-14}  {"Algorithm",-14}  {"Validity",-18}  {"Requested By",-20}  {"Created",-12}");
+                Console.WriteLine(new string('-', 156));
 
                 foreach (var item in paged.Items)
                 {
@@ -134,6 +136,7 @@ internal static class RequestsCommands
                         $"{CliApi.Trunc(item.CommonName, 28),-28}  " +
                         $"{CliApi.Trunc(item.Type, 14),-14}  " +
                         $"{AlgorithmLabel(item.KeyAlgorithm),-14}  " +
+                        $"{ValidityLabel(item),-18}  " +
                         $"{CliApi.Trunc(item.RequestedBy, 20),-20}  " +
                         $"{item.CreatedAtUtc:yyyy-MM-dd}");
                 }
@@ -145,6 +148,113 @@ internal static class RequestsCommands
         });
 
         return cmd;
+    }
+
+    private static Command BuildShow(
+        Option<string?> apiUrlOption,
+        Option<string?> identityUrlOption,
+        Option<string?> tokenOption,
+        Option<string> outputOption)
+    {
+        var idArg = new Argument<Guid>("id") { Description = "Certificate request ID (GUID). Required." };
+        var cmd = new Command("show",
+            "Show every property of one certificate request.\n" +
+            "\n" +
+            "Reads only; changes nothing. Shows status, template type, algorithm, validity (the requested days, or the template or CA default it will get, and the issued dates once signed), requester, renewal, key source, policy version, issuer, serial numbers, revocation and failure reasons, subject alternative names and the recorded facts. Private keys are never shown.\n" +
+            "Needs: certificates.view.\n" +
+            "Exit codes: 0 shown; 1 not signed in, request not found or a call failed.\n" +
+            "Output: one line per property ('-' when not set); --output json prints the request object.\n" +
+            "Example: qca requests show 3f2c9a1e-0000-0000-0000-000000000000");
+        cmd.Arguments.Add(idArg);
+        cmd.SetAction(async (result, ct) =>
+        {
+            var session = await SessionResolver.ResolveAsync(result, tokenOption, apiUrlOption, identityUrlOption, ct);
+            if (session is null) return 1;
+            var id = new CertificateRequestId(result.GetValue(idArg));
+            var json = result.GetValue(outputOption) == "json";
+            return await CliApi.RunAsync(() => RunShowAsync(CliApi.CreateClient(session), id, json, Console.Out, Console.Error, ct));
+        });
+        return cmd;
+    }
+
+    internal static async Task<int> RunShowAsync(
+        CertificateRequestsApiClient client, CertificateRequestId id, bool json,
+        TextWriter output, TextWriter error, CancellationToken ct)
+    {
+        var request = await client.GetByIdAsync(id, ct);
+        if (request is null)
+        {
+            await error.WriteLineAsync($"error: no certificate request with ID {id}.");
+            return 1;
+        }
+        if (json) return CliApi.PrintJson(request, output);
+
+        static string Show(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
+        static string When(DateTime? value) => value is { } v ? v.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC" : "-";
+
+        await output.WriteLineAsync($"request   {request.Id}");
+        await output.WriteLineAsync($"  Common Name        : {request.CommonName}");
+        await output.WriteLineAsync($"  Type               : {Show(request.Type)}");
+        await output.WriteLineAsync($"  Status             : {request.Status}");
+        await output.WriteLineAsync($"  Algorithm          : {AlgorithmLabel(request.KeyAlgorithm)}");
+        await output.WriteLineAsync($"  Validity           : {RequestedValidity(request)}");
+        await output.WriteLineAsync($"  Requested By       : {Show(request.RequestedBy)}");
+        await output.WriteLineAsync($"  Requester Subject  : {Show(request.RequestedBySubject)}");
+        await output.WriteLineAsync($"  Created            : {When(request.CreatedAtUtc)}");
+        await output.WriteLineAsync($"  Updated            : {When(request.UpdatedAtUtc)}");
+        await output.WriteLineAsync($"  Renewed From       : {Show(request.RenewedFromId?.ToString())}");
+        await output.WriteLineAsync($"  Renewed By         : {Show(request.RenewedBy)}");
+        await output.WriteLineAsync($"  Key Source         : {(request.CsrPem is null ? "generated by the CA" : "client's own key (CSR)")}");
+        await output.WriteLineAsync($"  Policy Version     : {Show(request.PolicyVersionId?.ToString())}");
+        await output.WriteLineAsync($"  Policy Evaluated   : {When(request.PolicyEvaluatedAtUtc)}");
+        await output.WriteLineAsync($"  Valid From         : {When(request.ValidFrom)}");
+        await output.WriteLineAsync($"  Valid To           : {When(request.ValidTo)}");
+        await output.WriteLineAsync($"  Issued By          : {Show(request.IssuerName ?? request.IssuerId?.ToString())}");
+        await output.WriteLineAsync($"  Serial Number      : {Show(request.SerialNumber)}");
+        await output.WriteLineAsync($"  Second Serial      : {Show(request.PqcSerialNumber)}");
+        await output.WriteLineAsync($"  Private Key Held   : {(request.HasPrivateKey ? "yes" : "no")}");
+        await output.WriteLineAsync($"  Revoked At         : {When(request.RevokedAtUtc)}");
+        await output.WriteLineAsync($"  Revocation Reason  : {Show(request.RevocationReason)}");
+        await output.WriteLineAsync($"  Failure Reason     : {Show(request.FailureReason)}");
+        await output.WriteLineAsync($"  Properties         : {Show(CompactJson(request.PropertiesJson))}");
+        await CertMetadataCommands.WriteFieldsAsync(output, request.Metadata);
+        return 0;
+    }
+
+    /// <summary>
+    /// "90 days (requested)" (a root CA request always asked, at onboarding), "365 days (default)",
+    /// "3650 days (issued)" for an issued certificate that asked for none, or "-" when nothing is known.
+    /// Same wording as the Web's <c>RequestValidity.Describe</c>.
+    /// </summary>
+    internal static string RequestedValidity(CertificateRequest request) =>
+        request.ValidityDays is > 0 and var requested ? $"{Days(requested)} (requested)"
+        : request.EffectiveValidityDays is > 0 and var effective
+            ? $"{Days(effective)} ({(request.Type == WellKnownCertificateTypes.RootCa ? "requested" : "default")})"
+        : request is { ValidFrom: { } from, ValidTo: { } to } && to > from
+            ? $"{Days((int)Math.Round((to - from).TotalDays))} (issued)"
+        : "-";
+
+    // The list's narrow column: what the request asks for, the default it will get, or the end date once issued.
+    private static string ValidityLabel(CertificateRequest request) =>
+        request.ValidTo is { } validTo ? $"until {validTo:yyyy-MM-dd}"
+        : request.ValidityDays is > 0 and var requested ? $"{Days(requested)} requested"
+        : request.EffectiveValidityDays is > 0 and var effective
+            ? $"{Days(effective)} {(request.Type == WellKnownCertificateTypes.RootCa ? "requested" : "default")}"
+        : "-";
+
+    private static string Days(int days) => days == 1 ? "1 day" : $"{days} days";
+
+    // PropertiesJson is stored as the client sent it; one line keeps the property list readable.
+    private static string? CompactJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && !doc.RootElement.EnumerateObject().Any()) return null;
+            return JsonSerializer.Serialize(doc.RootElement, CliJsonContext.Default.JsonElement);
+        }
+        catch (JsonException) { return json; }
     }
 
     private static Command BuildCreate(
@@ -241,7 +351,7 @@ internal static class RequestsCommands
                 // is dropped here and never sent — the API takes the requester from the bearer token.
                 try
                 {
-                    request = JsonSerializer.Deserialize<CreateCertificateRequestRequest>(raw, JsonWeb)
+                    request = JsonSerializer.Deserialize(raw, ApiJsonContext.Default.CreateCertificateRequestRequest)
                               ?? throw new JsonException("The payload is empty.");
                 }
                 catch (JsonException ex)
@@ -264,7 +374,7 @@ internal static class RequestsCommands
                 {
                     CommonName = cn,
                     Type = result.GetValue(typeOption)!,
-                    PropertiesJson = sans.Length > 0 ? JsonSerializer.Serialize(new { dnsNames = sans }, JsonWeb) : "{}",
+                    PropertiesJson = sans.Length > 0 ? JsonSerializer.Serialize(new SanProperties(sans), CliJsonContext.Default.SanProperties) : "{}",
                     KeyAlgorithm = CertificateKeyAlgorithmExtensions.Parse(result.GetValue(algorithmOption)),
                     ValidityDays = result.GetValue(validityDaysOption),
                 };

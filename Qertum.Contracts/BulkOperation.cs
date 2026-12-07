@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Qertum.Services;
 
 /// <summary>What a bulk operation does to every certificate in it.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<BulkOperationKind>))]
 public enum BulkOperationKind
 {
     /// <summary>Queue each certificate for revocation.</summary>
@@ -13,7 +13,7 @@ public enum BulkOperationKind
 }
 
 /// <summary>Lifecycle of a bulk operation, stored as its name.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<BulkOperationStatus>))]
 public enum BulkOperationStatus
 {
     /// <summary>Items are frozen; nothing has run. Waiting for execute, cancel or expiry.</summary>
@@ -31,7 +31,7 @@ public enum BulkOperationStatus
 }
 
 /// <summary>Result of one item, stored as its name.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<BulkItemOutcome>))]
 public enum BulkItemOutcome
 {
     /// <summary>Not processed yet.</summary>

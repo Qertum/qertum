@@ -6,7 +6,7 @@ namespace Qertum.Services;
 /// under a parent) is revoked. Either way the issuer stops issuing at once and keeps answering CRL and OCSP
 /// for what it signed. Stored and serialized as the name.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<RevokedIssuerMode>))]
 public enum RevokedIssuerMode
 {
     /// <summary>

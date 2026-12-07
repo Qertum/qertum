@@ -1,6 +1,10 @@
 namespace Qertum.Services;
 
-/// <summary>A webhook subscription that receives HTTP POST notifications for certificate lifecycle events.</summary>
+/// <summary>
+/// The 1.0 view of a notification subscription that has exactly one target, a webhook: the shape <c>/v1/webhooks</c>
+/// and <c>qca webhooks</c> keep until 2.0. Not stored; <see cref="NotificationSubscription"/> and
+/// <see cref="WebhookTarget"/> are.
+/// </summary>
 public sealed class Webhook
 {
     /// <summary>Unique identifier for this webhook.</summary>

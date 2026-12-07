@@ -5,7 +5,6 @@
 @inject NavigationManager NavigationManager
 @inject TimeProvider Clock
 @inject IAuthorizationService Authorization
-@inject AuthenticationStateProvider AuthenticationState
 
 <PageTitle>Issued Certificates — Qertum</PageTitle>
 
@@ -168,9 +167,11 @@ else
     // Bulk revoke needs certificates.manage and bulk renew certificates.create; either is enough to open the page.
     private bool canBulk;
 
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+
     protected override async Task OnInitializedAsync()
     {
-        var user = (await AuthenticationState.GetAuthenticationStateAsync()).User;
+        var user = (await AuthenticationStateTask).User;
         canBulk = (await Authorization.AuthorizeAsync(user, AppPermissions.CertificatesManage)).Succeeded
             || (await Authorization.AuthorizeAsync(user, AppPermissions.CertificatesCreate)).Succeeded;
     }
@@ -243,7 +244,6 @@ else
             }
 
             await LoadAsync();
-            StateHasChanged();
         }
         catch (OperationCanceledException) when (cts.Token.IsCancellationRequested)
         {

@@ -7,19 +7,22 @@
 # ---------------------------------------------------------------------------
 # Build stage
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
 WORKDIR /src
+ARG VERSION=dev
+ARG SOURCE_REVISION=
 
 # Copy the whole repo. Qertum.IdentityService references Qertum.ServiceDefaults, and
 # a partial copy is brittle as the solution grows.
 COPY . .
 
-RUN dotnet publish Qertum.IdentityService/Qertum.IdentityService.csproj -c Release -o /app
+RUN if [ "$VERSION" = dev ]; then set --; else test -n "$SOURCE_REVISION" && set -- "-p:Version=$VERSION" "-p:SourceRevisionId=$SOURCE_REVISION" "-p:QertumReleaseBuild=true"; fi && unset VERSION SOURCE_REVISION && \
+    dotnet publish Qertum.IdentityService/Qertum.IdentityService.csproj -c Release -o /app "$@"
 
 # ---------------------------------------------------------------------------
 # Runtime stage
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:b5e72aa3bc183d98a0fc5739c583201a4b97bdbaadcb9dcd1b69d428a8bd172b AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS runtime
 WORKDIR /app
 
 # The aspnet base image ships no HTTP client, and the app's /health endpoint is
