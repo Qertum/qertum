@@ -310,7 +310,7 @@ internal sealed class NotificationService(
             if (!_channels.TryGetValue(target.Channel, out var channel))
             {
                 logger.LogWarning("No {Channel} channel on this host; target {TargetId} skipped for {EventType}.",
-                    target.Channel, target.Id, eventType);
+                    target.Channel, target.Id.Value, LogText.SingleLine(eventType));
                 continue;
             }
 

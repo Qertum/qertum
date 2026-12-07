@@ -19,10 +19,13 @@ file sealed class RecordingHandler(Func<int, HttpStatusCode> responder) : HttpMe
 {
     private int _callCount;
     public List<(string? EventHeader, string? DeliveryIdHeader, string? SignatureHeader, string? Body, string? Url, bool HasPolicy)> Requests { get; } = [];
+    public List<(byte[] Bytes, string? ContentType)> Bodies { get; } = [];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        if (request.Content is not null)
+            Bodies.Add((await request.Content.ReadAsByteArrayAsync(cancellationToken), request.Content.Headers.ContentType?.ToString()));
         request.Headers.TryGetValues("X-Webhook-Event", out var eventValues);
         request.Headers.TryGetValues("X-Webhook-Delivery", out var deliveryValues);
         request.Headers.TryGetValues("X-Webhook-Signature", out var signatureValues);
@@ -61,6 +64,27 @@ public sealed class NotificationDeliveryServiceTests
         var expectedSignature = "sha256=" + Convert.ToHexString(
             HMACSHA256.HashData(Encoding.UTF8.GetBytes("top-secret"), Encoding.UTF8.GetBytes(delivery.Payload))).ToLowerInvariant();
         Assert.Equal(expectedSignature, request.SignatureHeader);
+    }
+
+    [Fact]
+    public async Task TheBodyIsThePayloadsUtf8BytesAndTheSignatureCoversExactlyThem()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await WebhookTestScope.CreateAsync();
+
+        var webhook = await scope.SeedWebhookAsync(secret: "top-secret");
+        const string payload = """{"event":"Issued","commonName":"pääsy.example","note":"€ ✓"}""";
+        var delivery = await scope.SeedDeliveryAsync(webhook, payload: payload);
+
+        var handler = new RecordingHandler(_ => HttpStatusCode.OK);
+        await scope.RunOnePollAsync(handler, delivery.Id, ct);
+
+        var (bytes, contentType) = Assert.Single(handler.Bodies);
+        Assert.Equal(Encoding.UTF8.GetBytes(payload), bytes);
+        Assert.Equal("application/json; charset=utf-8", contentType);
+        var expectedSignature = "sha256=" + Convert.ToHexString(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes("top-secret"), bytes)).ToLowerInvariant();
+        Assert.Equal(expectedSignature, Assert.Single(handler.Requests).SignatureHeader);
     }
 
     [Fact]

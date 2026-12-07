@@ -3,8 +3,8 @@ using Qertum.Cli.Auth;
 namespace Qertum.Tests.Cli;
 
 /// <summary>
-/// The session file holds a live access token and a refresh token. It used to be created with the
-/// umask's mode, which on most Unix systems lets every local user read it.
+/// The session file holds a live access token and a refresh token: owner-only whatever the umask says, never
+/// written through a link, and only ever at the fixed name under an absolute folder.
 /// </summary>
 public sealed class TokenCacheTests : IDisposable
 {
@@ -48,4 +48,39 @@ public sealed class TokenCacheTests : IDisposable
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
         Assert.Equal("at", TokenCache.Load(file)!.AccessToken);
     }
+
+    [Fact]
+    public void ASymbolicLinkAtTheSessionPathIsReplacedNotFollowed()
+    {
+        if (OperatingSystem.IsWindows()) return; // creating a link needs a privilege there
+
+        Directory.CreateDirectory(_dir);
+        var victim = Path.Combine(_dir, "victim.txt");
+        File.WriteAllText(victim, "keep");
+        var file = Path.Combine(_dir, "cli-session.json");
+        File.CreateSymbolicLink(file, victim);
+
+        TokenCache.Save(Session(), file);
+
+        Assert.Equal("keep", File.ReadAllText(victim));
+        Assert.Null(new FileInfo(file).LinkTarget);
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        Assert.Equal("at", TokenCache.Load(file)!.AccessToken);
+    }
+
+    [Fact]
+    public void TheSessionPathIsTheFixedFileUnderAnAbsoluteFolder()
+    {
+        var root = Path.GetFullPath(_dir);
+        Assert.Equal(Path.Combine(root, "Qertum", "cli-session.json"), TokenCache.ResolveCacheFile(root));
+        Assert.Equal(Path.Combine(root, "Qertum", "cli-session.json"),
+            TokenCache.ResolveCacheFile(root + Path.DirectorySeparatorChar));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("relative/folder")]
+    public void AMissingOrRelativeFolderGivesNoSessionPath(string? folder) =>
+        Assert.Null(TokenCache.ResolveCacheFile(folder));
 }

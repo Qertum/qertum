@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using Qertum.Services;
@@ -33,7 +34,10 @@ internal sealed class WebhookSender(
                 !policyService.CanSaveUrl(policy, targetUrl, out reason))
                 throw new HttpRequestException(reason ?? "Webhook destination is invalid or not allowed by policy.");
 
-            using var content = new StringContent(delivery.Payload, Encoding.UTF8, "application/json");
+            // The body goes out as the payload's UTF-8 bytes with the same header StringContent sets, so the bytes the
+            // signature covers are exactly the bytes sent (the 1.0 wire contract).
+            using var content = new ByteArrayContent(Encoding.UTF8.GetBytes(delivery.Payload));
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
             using var request = new HttpRequestMessage(HttpMethod.Post, targetUrl) { Content = content };
             request.Options.Set(WebhookDestinationHttpHandler.PolicyKey, policy);
             request.Headers.Add("X-Webhook-Event", delivery.EventType);
@@ -49,7 +53,8 @@ internal sealed class WebhookSender(
 
             if (response.IsSuccessStatusCode)
             {
-                logger.LogInformation("Webhook {DeliveryId} delivered to {Url} ({Event}).", delivery.Id, targetUrl, delivery.EventType);
+                logger.LogInformation("Webhook {DeliveryId} delivered to {Url} ({Event}).",
+                    delivery.Id, LogText.UrlOrigin(targetUrl), LogText.SingleLine(delivery.EventType));
                 return new NotificationSendResult.Delivered();
             }
 

@@ -89,8 +89,7 @@ public sealed class SerilogAuditLogService : IAuditLogService, IDiagnosticEventL
     }
 
     /// <summary>Line breaks become spaces, so a value cannot start what looks like another log line.</summary>
-    internal static string? SingleLine(string? value) =>
-        value?.Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ");
+    internal static string? SingleLine(string? value) => LogText.SingleLine(value);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<AuditLogEntry>> GetAllAsync(

@@ -104,7 +104,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
                         var backoff = TimeSpan.FromSeconds(Math.Pow(2, attempt));
                         logger.LogWarning(
                             "Retrying certificate {CertificateRequestId} (attempt {Attempt}/{Max}) after {BackoffSeconds}s back-off.",
-                            nextRequest.Id, attempt + 1, MaxRetries, backoff.TotalSeconds);
+                            nextRequest.Id.Value, attempt + 1, MaxRetries, backoff.TotalSeconds);
                         await Task.Delay(backoff, _clock, stoppingToken);
                     }
 
@@ -222,7 +222,7 @@ internal sealed class CertificateRequestQueueConsumer : BackgroundService
                     {
                         logger.LogError(rejectEx,
                             "Failed to reject stuck request {CertificateRequestId}.",
-                            nextRequest.Id);
+                            nextRequest.Id.Value);
                         await Task.Delay(_failureDelay, _clock, stoppingToken);
                     }
                 }

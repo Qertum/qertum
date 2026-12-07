@@ -37,7 +37,8 @@ internal sealed class EmailSender(
             var rejected = await transport.SendAsync(message, options, cancellationToken);
             if (rejected.Count == 0)
             {
-                logger.LogInformation("Email {DeliveryId} ({Event}) sent to {Count} recipient(s).", delivery.Id, delivery.EventType, recipients.Count);
+                logger.LogInformation("Email {DeliveryId} ({Event}) sent to {Count} recipient(s).",
+                    delivery.Id, LogText.SingleLine(delivery.EventType), recipients.Count);
                 return new NotificationSendResult.Delivered();
             }
 
