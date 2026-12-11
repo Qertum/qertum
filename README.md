@@ -22,7 +22,7 @@ docker run -d --name qertum \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 -p 127.0.0.1:8082:8082 -p 8083:8083 \
   -v qertum-data:/data \
   --restart unless-stopped \
-  qertum/qertum:1.1.0
+  qertum/qertum:1.2.0
 ```
 
 Open `http://localhost:8080` on the same machine, sign in as `admin` and follow the onboarding to create or
@@ -68,7 +68,7 @@ Two multi-architecture images (linux/amd64 and linux/arm64), identical on three 
 
 ## Architecture
 
-![Qertum 1.1.0 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)
+![Qertum 1.2.0 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)
 
 The diagram shows the complete architecture for this release. See
 [Architecture](https://github.com/Qertum/qertum/wiki/Architecture) for service roles, deployment choices and limits.
