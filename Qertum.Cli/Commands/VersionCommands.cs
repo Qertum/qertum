@@ -9,13 +9,14 @@ namespace Qertum.Cli.Commands;
 internal static class VersionCommands
 {
     internal sealed record ServerIdentity(string Version, string? Commit);
-    internal sealed record VersionOutput(string ClientVersion, ServerIdentity? Server, string ServerStatus, bool? MajorMinorMismatch);
+    internal sealed record VersionOutput(string ClientVersion, ServerIdentity? Server, string ServerStatus, bool? MajorMinorMismatch, UpdateCheckInfo? Update);
 
     public static Command Build(Option<string?> api, Option<string?> identity, Option<string?> token, Option<string> output)
     {
         var command = new Command("version",
             "Show client and server versions.\nNeeds: a signed-in session for the server version; client version is always available.\n" +
-            "Exit codes: 0 shown; 1 server request failed.\nOutput: --output json prints client and server versions and mismatch status.\nExample: qca version");
+            "Also prints the server's update check state (disabled, development, unreachable, up-to-date, update-available); the state never changes the exit code.\n" +
+            "Exit codes: 0 shown; 1 server request failed.\nOutput: --output json prints client and server versions, mismatch status and the update object.\nExample: qca version");
         command.SetAction(async (result, ct) =>
         {
             var assembly = typeof(VersionCommands).Assembly;
@@ -62,16 +63,29 @@ internal static class VersionCommands
             }
         }
         var mismatch = Compare(client, server?.Version);
-        var value = new VersionOutput(client, server is null ? null : new ServerIdentity(server.Version, server.Commit), status, mismatch);
+        var value = new VersionOutput(client, server is null ? null : new ServerIdentity(server.Version, server.Commit), status, mismatch, server?.Update);
         if (json) CliApi.PrintJson(value, output);
         else
         {
             await output.WriteLineAsync($"Client: {client}");
             await output.WriteLineAsync(server is null ? $"Server: {status}" : $"Server: {server.Version} ({server.Commit ?? "commit unavailable"})");
+            if (server?.Update is { } update) await output.WriteLineAsync(UpdateLine(update));
             if (mismatch == true) await error.WriteLineAsync("warning: client and server major or minor versions differ");
         }
         return failed ? 1 : 0;
     }
+
+    internal static string UpdateLine(UpdateCheckInfo update) => update.State switch
+    {
+        UpdateCheckState.Disabled => "Update: disabled",
+        UpdateCheckState.Development => "Update: development",
+        UpdateCheckState.UpToDate => $"Update: up-to-date (latest {update.LatestVersion})",
+        UpdateCheckState.UpdateAvailable => $"Update: update-available (latest {update.LatestVersion})",
+        UpdateCheckState.Unreachable => "Update: unreachable (last success " + (update.LastSuccessUtc is { } when
+            ? when.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC"
+            : "never") + ")",
+        _ => $"Update: {update.State}"
+    };
 
     internal static bool? Compare(string client, string? server)
     {

@@ -13,7 +13,13 @@ public enum NoticeKind
     RenewalStalled,
 
     /// <summary>A renewal was rejected by the pipeline with a failure reason.</summary>
-    RenewalFailed
+    RenewalFailed,
+
+    /// <summary>
+    /// A renewal of a certificate that was seen deployed is issued but not yet seen deployed, and the certificate it
+    /// renews is within <c>Notices:RenewalNotDeployedDays</c> of its expiry.
+    /// </summary>
+    RenewalNotDeployed
 }
 
 /// <summary>Whether the situation a <see cref="Notice"/> reports still holds.</summary>
@@ -107,6 +113,7 @@ public static class NoticeDescriptions
         NoticeKind.Expiring => $"expires within {step} {(step == 1 ? "day" : "days")}",
         NoticeKind.RenewalStalled => $"renewal waiting for approval (level {step})",
         NoticeKind.RenewalFailed => $"renewal failed (level {step})",
+        NoticeKind.RenewalNotDeployed => "renewal issued, not seen deployed",
         _ => kind.ToString()
     };
 }

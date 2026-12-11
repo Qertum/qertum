@@ -25,6 +25,12 @@ public static class AuditActionSubjects
         ["RevocationQueued"] = LifecycleSubjectTypes.CertificateRequest,
         ["PrivateKeyDownloaded"] = LifecycleSubjectTypes.CertificateRequest,
         ["CertificateMetadataUpdated"] = LifecycleSubjectTypes.CertificateRequest,
+        ["ProbeExclusionChanged"] = LifecycleSubjectTypes.CertificateRequest,
+        ["DeploymentAcknowledged"] = LifecycleSubjectTypes.CertificateRequest,
+        ["DeploymentFirstSeen"] = LifecycleSubjectTypes.CertificateRequest,
+        ["DeploymentLocationChanged"] = LifecycleSubjectTypes.CertificateRequest,
+        ["StaleCertificateServed"] = LifecycleSubjectTypes.CertificateRequest,
+        ["ProbeRequested"] = LifecycleSubjectTypes.CertificateRequest,
         ["NoticeRaised"] = LifecycleSubjectTypes.CertificateRequest,
         ["NoteAdded"] = LifecycleSubjectTypes.CertificateRequest,
         ["NoteEdited"] = LifecycleSubjectTypes.CertificateRequest,
@@ -102,6 +108,9 @@ public static class AuditActionSubjects
         "WebhookDestinationModeUpdated", WellKnownWebhookEvents.PqcStageChanged,
         WellKnownWebhookEvents.CaApprovalRuleChanged, WellKnownWebhookEvents.TwoPersonApprovalChanged,
         WellKnownWebhookEvents.IssuerStrengthChanged, WellKnownWebhookEvents.RevokedIssuerModeChanged,
+        WellKnownWebhookEvents.UpdateCheckChanged, WellKnownWebhookEvents.EstPeerRecordingChanged, WellKnownWebhookEvents.ProbeSettingsChanged,
+        "SiteCreated", "SiteUpdated", "SiteDeleted",
+        "DataSubjectExported", "DataSubjectErasureCreated", "DataSubjectErased",
     };
 
     /// <summary>The subject type for <paramref name="action"/>, or null when it names no resource.</summary>

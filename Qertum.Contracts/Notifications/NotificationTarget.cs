@@ -5,11 +5,12 @@ namespace Qertum.Services;
 
 /// <summary>
 /// One destination of a <see cref="NotificationSubscription"/>. Each channel is a subclass; the JSON discriminator
-/// <c>channel</c> names it (<c>Webhook</c>, <c>Email</c>).
+/// <c>channel</c> names it (<c>Webhook</c>, <c>Email</c>, <c>Slack</c>).
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "channel")]
 [JsonDerivedType(typeof(WebhookTarget), "Webhook")]
 [JsonDerivedType(typeof(EmailTarget), "Email")]
+[JsonDerivedType(typeof(SlackTarget), "Slack")]
 public abstract class NotificationTarget
 {
     /// <summary>Unique identifier.</summary>
@@ -51,9 +52,18 @@ public sealed class WebhookTarget : NotificationTarget
     [JsonIgnore]
     public string? Secret { get; set; }
 
-    /// <summary>Whether a signing secret is set; the secret itself is never returned.</summary>
+    /// <summary>
+    /// Whether a signing secret is set; the secret itself is never returned. Computed from <see cref="Secret"/> where
+    /// the secret is loaded (the server); a client that deserialized the target reads the value it was sent.
+    /// </summary>
     [NotMapped]
-    public bool HasSecret => !string.IsNullOrEmpty(Secret);
+    public bool HasSecret
+    {
+        get => Secret is not null ? Secret.Length > 0 : _hasSecret;
+        set => _hasSecret = value;
+    }
+
+    private bool _hasSecret;
 }
 
 /// <summary>A target that emails the event to a fixed list of addresses through the configured SMTP server.</summary>
@@ -70,4 +80,43 @@ public sealed class EmailTarget : NotificationTarget
     /// that family carries).
     /// </summary>
     public bool IncludeCertificateContact { get; set; }
+}
+
+/// <summary>A target that posts a Block Kit message to a Slack incoming webhook.</summary>
+public sealed class SlackTarget : NotificationTarget
+{
+    /// <summary>A Slack target.</summary>
+    public SlackTarget() => Channel = NotificationChannelKind.Slack;
+
+    /// <summary>
+    /// The incoming-webhook URL, which is the credential: stored encrypted at rest and never serialized. Read only
+    /// <see cref="HasUrl"/> and <see cref="MaskedUrl"/>.
+    /// </summary>
+    [JsonIgnore]
+    public string? Url { get; set; }
+
+    /// <summary>
+    /// Whether a URL is stored. Computed from <see cref="Url"/> where the URL is loaded (the server); a client that
+    /// deserialized the target reads the value it was sent.
+    /// </summary>
+    [NotMapped]
+    public bool HasUrl
+    {
+        get => Url is not null ? Url.Length > 0 : _hasUrl;
+        set => _hasUrl = value;
+    }
+
+    /// <summary>
+    /// The URL with its token hidden (<c>hooks.slack.com/services/T…/B…/••••</c>); computed from <see cref="Url"/> on
+    /// the server, the value sent on a client.
+    /// </summary>
+    [NotMapped]
+    public string? MaskedUrl
+    {
+        get => Url is not null ? SlackWebhookUrl.Mask(Url) : _maskedUrl;
+        set => _maskedUrl = value;
+    }
+
+    private bool _hasUrl;
+    private string? _maskedUrl;
 }

@@ -36,6 +36,10 @@ internal static class ApprovalTargets
                 var bulk = await db.BulkOperations.AsNoTracking().Where(o => o.Id == new BulkOperationId(id) && o.Kind == BulkOperationKind.Revoke)
                     .Select(o => new { o.ItemCount }).FirstOrDefaultAsync(cancellationToken);
                 return bulk is null ? null : $"bulk revoke of {bulk.ItemCount} certificates";
+            case ApprovalOperations.DataSubjectErase:
+                var erasure = await db.DataSubjectErasures.AsNoTracking().Where(e => e.Id == id)
+                    .Select(e => new { e.CreatedBy }).FirstOrDefaultAsync(cancellationToken);
+                return erasure is null ? null : $"data-subject erasure created by {erasure.CreatedBy}";
             case ApprovalOperations.PolicyPublish:
                 return await db.IssuancePolicies.AsNoTracking().Where(p => p.Id == new IssuancePolicyId(id))
                     .Select(p => p.Name).FirstOrDefaultAsync(cancellationToken);

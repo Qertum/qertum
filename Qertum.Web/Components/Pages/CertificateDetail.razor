@@ -202,6 +202,7 @@ else
     </div>
 
     <CertificateMetadataCard Certificate="certificate" />
+    <ProbeExclusionToggle Certificate="certificate" />
 
     @if (!string.IsNullOrWhiteSpace(certificate.CertificatePem))
     {
@@ -641,8 +642,8 @@ else
                 <p data-test="revoke-subordinate-ca-warning"><strong>This is a CA certificate.</strong> Revoking it makes every certificate it signed fail for clients that check revocation. If Qertum issues from this CA, it stops signing at once, and by default so does every CA below it; if it is the default issuer, all issuance stops until another CA is made the default on the Issuers page. It keeps answering CRL and OCSP for what it signed. Settings, Issuance, <em>When a CA certificate is revoked</em> chooses how far this goes.</p>
             }
             <div class="mb-3">
-                <label class="form-label">Reason (optional)</label>
-                <select class="form-select" @bind="revokeReason">
+                <label class="form-label" for="revoke-reason">Reason (optional)</label>
+                <select class="form-select" id="revoke-reason" @bind="revokeReason">
                     <option value="">— select reason —</option>
                     <option value="key-compromise">Key Compromise</option>
                     <option value="superseded">Superseded</option>
@@ -679,7 +680,6 @@ else
     private bool includeChain;
     // A CA certificate other than the root: the SubordinateCA template, or any certificate whose basic constraints say cA.
     private bool isSubordinateCa;
-    private string? cachedCaPem;
     private bool showPfxModal;
     private string? pfxPassword;
     private bool pfxShowPassword;
@@ -712,59 +712,40 @@ else
         return (string.IsNullOrWhiteSpace(safe) ? "certificate" : safe) + extension;
     }
 
-    private async Task<string?> GetCaPemAsync()
+    // Every certificate download goes through the server route, which records the retrieval (deployment
+    // observations) and builds the same bytes this page used to build in the browser.
+    private Task DownloadPem() =>
+        DownloadFromServerAsync("pem", includeChain, pqc: false, ".crt", "application/x-pem-file");
+
+    private Task DownloadDer() =>
+        DownloadFromServerAsync("cer", chain: false, pqc: false, ".cer", "application/x-x509-ca-cert");
+
+    private Task DownloadPkcs7() =>
+        DownloadFromServerAsync("p7b", includeChain, pqc: false, ".p7b", "application/x-pkcs7-certificates");
+
+    private Task DownloadPqcPem() =>
+        DownloadFromServerAsync("pem", chain: false, pqc: true, "-pqc.crt", "application/x-pem-file");
+
+    private async Task DownloadFromServerAsync(string format, bool chain, bool pqc, string extension, string contentType)
     {
-        if (cachedCaPem is not null) return cachedCaPem;
+        showDownloadMenu = false;
+        actionError = null;
+        byte[]? bytes;
         try
         {
-            var bytes = await CertificateRequestsApiClient.DownloadCaCertificateAsync();
-            cachedCaPem = Encoding.ASCII.GetString(bytes);
-            return cachedCaPem;
+            bytes = await CertificateRequestsApiClient.DownloadCertificateAsync(certificate!.Id, format, chain, pqc);
         }
-        catch { return null; }
-    }
-
-    private async Task DownloadPem()
-    {
-        showDownloadMenu = false;
-        string pem = certificate!.CertificatePem!;
-        if (includeChain)
+        catch (Exception ex) when (ex is ApiProblemException or HttpRequestException)
         {
-            var caPem = await GetCaPemAsync();
-            if (caPem is not null) pem = pem.TrimEnd() + "\n" + caPem;
+            actionError = ex.WithCorrelationId("Could not download the certificate.");
+            return;
         }
-        var bytes = Encoding.ASCII.GetBytes(pem);
-        if (!await JS.DownloadFileAsync(SafeFilename(".crt"), "application/x-pem-file", bytes))
-            actionError = FileDownload.Refused;
-    }
-
-    private async Task DownloadDer()
-    {
-        showDownloadMenu = false;
-        var der = parsedCertificate!.Export(X509ContentType.Cert);
-        if (!await JS.DownloadFileAsync(SafeFilename(".cer"), "application/x-x509-ca-cert", der))
-            actionError = FileDownload.Refused;
-    }
-
-    private async Task DownloadPkcs7()
-    {
-        showDownloadMenu = false;
-        var collection = new X509Certificate2Collection(parsedCertificate!);
-        if (includeChain)
+        if (bytes is null)
         {
-            var caPem = await GetCaPemAsync();
-            if (caPem is not null) collection.Add(X509Certificate2.CreateFromPem(caPem));
+            actionError = "The certificate is not available.";
+            return;
         }
-        var p7b = collection.Export(X509ContentType.Pkcs7)!;
-        if (!await JS.DownloadFileAsync(SafeFilename(".p7b"), "application/x-pkcs7-certificates", p7b))
-            actionError = FileDownload.Refused;
-    }
-
-    private async Task DownloadPqcPem()
-    {
-        string pem = certificate!.PqcCertificatePem!;
-        var bytes = Encoding.ASCII.GetBytes(pem);
-        if (!await JS.DownloadFileAsync(SafeFilename("-pqc.crt"), "application/x-pem-file", bytes))
+        if (!await JS.DownloadFileAsync(SafeFilename(extension), contentType, bytes))
             actionError = FileDownload.Refused;
     }
 

@@ -63,6 +63,11 @@ internal static class CliRoot
         rootCommand.Subcommands.Add(AcmeCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(PolicyCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(EstCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        rootCommand.Subcommands.Add(ProbeCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        rootCommand.Subcommands.Add(SiteCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        rootCommand.Subcommands.Add(GeolocationCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        rootCommand.Subcommands.Add(MapCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        rootCommand.Subcommands.Add(DataSubjectCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(PermissionCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(DoctorCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         rootCommand.Subcommands.Add(PqcCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));

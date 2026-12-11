@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Qertum.Services.Auth;
 
@@ -31,6 +32,24 @@ public static class ApiEndpointMappings
         HttpContext httpContext, IIdentityClaimsMapper claimsMapper, Policies.ICallerContextResolver resolver, CancellationToken ct) =>
         resolver.ResolveAsync(claimsMapper.GetSubject(httpContext.User), claimsMapper.GetName(httpContext.User),
             [.. claimsMapper.GetRoles(httpContext.User)], ct);
+
+    /// <summary>
+    /// Records that the certificate (or its key) of <paramref name="requestId"/> left the CA through a download: one
+    /// <c>Retrieved</c> deployment observation per request, without an address. Never fails the download.
+    /// </summary>
+    private static async Task RecordRetrievalAsync(HttpContext httpContext, CertificateRequestId requestId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await httpContext.RequestServices.GetRequiredService<Deployment.IDeploymentObservationRecorder>()
+                .RecordAsync(requestId, DeploymentObservationSource.Retrieved, null, null, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Qertum.Services.ApiEndpointMappings")
+                .LogWarning("Could not record the retrieval of request {RequestId}: {Error}", requestId, ex.GetType().Name);
+        }
+    }
 
     /// <summary>
     /// Reduces a common name to a filename-safe token. A CN is user-supplied and reaches the
@@ -56,7 +75,9 @@ public static class ApiEndpointMappings
         // version metadata on each endpoint. Clients on /v1/ keep working when it lands.
         var v1 = endpoints.MapGroup("/v1");
 
-        v1.MapGet("/server-version", (ServerVersionResponse version) => Results.Ok(version))
+        v1.MapGet("/server-version", async (ServerVersionResponse version, UpdateCheck.IUpdateCheckStateReader updateCheck,
+            CancellationToken cancellationToken) =>
+            Results.Ok(version with { Update = await updateCheck.ReadAsync(version.Version, cancellationToken) }))
             .RequireAuthorization();
 
         v1.MapGet("/certificate-inventory", async (
@@ -210,6 +231,102 @@ public static class ApiEndpointMappings
 
         certificateRequests.MapGet("/expired", async (CertificateRequestApiService service, int page = 1, int pageSize = 100, CancellationToken cancellationToken = default) =>
             Results.Ok(await service.GetExpiredAsync(page, pageSize, cancellationToken)));
+
+        // Deployment observations: where the certificate was seen. Same visibility as the request itself.
+        certificateRequests.MapGet("/{id:guid}/observations", async (Guid id, CertificateRequestApiService service,
+            Deployment.IDeploymentObservationRecorder recorder, CancellationToken cancellationToken) =>
+        {
+            var requestId = new CertificateRequestId(id);
+            if (await service.GetByIdAsync(requestId, cancellationToken) is null) return ApiProblem.NotFound();
+            return Results.Ok(await recorder.ListAsync(requestId, cancellationToken));
+        });
+
+        // Deployment acknowledgement: the target reports where it serves the certificate. Outside the group on purpose:
+        // the group demands certificates.view, and an installation agent's client holds only deployments.report.
+        // Owner or admin (the key-access rule); 404 and 403 before the body is validated.
+        v1.MapPost("/certificate-requests/{id:guid}/acknowledgements", async (
+            Guid id,
+            AcknowledgeDeploymentRequest body,
+            IValidator<AcknowledgeDeploymentRequest> validator,
+            CertificateRequestApiService service,
+            Deployment.DeploymentAcknowledgements acknowledgements,
+            ICertificateAccessEvaluator accessEvaluator,
+            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
+            CancellationToken cancellationToken) =>
+        {
+            var request = await service.GetByIdAsync(new CertificateRequestId(id), cancellationToken);
+            if (request is null) return ApiProblem.NotFound();
+            if (!accessEvaluator.CanAccessPrivateKey(httpContext.User, request))
+                return Results.Forbid();
+
+            var validation = await validator.ValidateAsync(body, cancellationToken);
+            if (!validation.IsValid)
+                return Results.ValidationProblem(validation.ToErrorDictionary());
+
+            return await acknowledgements.AcknowledgeAsync(request.Id, body, claimsMapper.GetName(httpContext.User), cancellationToken) switch
+            {
+                Deployment.AcknowledgeOutcome.NotIssued => ApiProblem.Conflict("Only an issued certificate can be acknowledged."),
+                Deployment.AcknowledgeOutcome.FingerprintMismatch => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity,
+                    title: "Fingerprint mismatch", detail: "The fingerprint is not the SHA-256 of this certificate."),
+                Deployment.AcknowledgeOutcome.NameMismatch => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity,
+                    title: "Name mismatch", detail: "The name is not one of this certificate's names."),
+                _ => Results.NoContent()
+            };
+        }).RequireAuthorization(AppPermissions.DeploymentsReport).RequireRateLimiting("api");
+
+        // The endpoint probe, per certificate: read by viewers; never-probe and probe-now follow the metadata rule.
+        certificateRequests.MapGet("/{id:guid}/probes", async (Guid id, Deployment.Probe.ProbeReports reports, CancellationToken cancellationToken) =>
+            await reports.GetReportAsync(new CertificateRequestId(id), cancellationToken) is { } report
+                ? Results.Ok(report) : ApiProblem.NotFound());
+
+        certificateRequests.MapGet("/{id:guid}/probes/history", async (Guid id, [FromQuery] int? page,
+            Deployment.Probe.ProbeReports reports, CancellationToken cancellationToken) =>
+            await reports.GetHistoryAsync(new CertificateRequestId(id), page ?? 1, cancellationToken) is { } history
+                ? Results.Ok(history) : ApiProblem.NotFound());
+
+        certificateRequests.MapPut("/{id:guid}/probe-exclusion", async (
+            Guid id,
+            SetProbeExclusionRequest body,
+            CertificateRequestApiService service,
+            Deployment.Probe.ProbeReports reports,
+            ICertificateAccessEvaluator accessEvaluator,
+            IAuthorizationService authorization,
+            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
+            CancellationToken cancellationToken) =>
+        {
+            var request = await service.GetByIdAsync(new CertificateRequestId(id), cancellationToken);
+            if (request is null) return ApiProblem.NotFound();
+            var canManage = (await authorization.AuthorizeAsync(httpContext.User, httpContext, AppPermissions.CertificatesManage)).Succeeded;
+            if (!accessEvaluator.CanEditMetadata(httpContext.User, request, canManage))
+                return Results.Forbid();
+            if (body.Excluded is not { } excluded)
+                return ApiProblem.BadRequest("excluded must be true or false.");
+            var report = await reports.SetExclusionAsync(request.Id, excluded, claimsMapper.GetName(httpContext.User), cancellationToken);
+            return report is null ? ApiProblem.NotFound() : Results.Ok(report);
+        }).RequireAuthorization(AppPermissions.CertificatesView);
+
+        certificateRequests.MapPost("/{id:guid}/probe", async (
+            Guid id,
+            CertificateRequestApiService service,
+            Deployment.Probe.ProbeReports reports,
+            ICertificateAccessEvaluator accessEvaluator,
+            IAuthorizationService authorization,
+            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
+            CancellationToken cancellationToken) =>
+        {
+            var request = await service.GetByIdAsync(new CertificateRequestId(id), cancellationToken);
+            if (request is null) return ApiProblem.NotFound();
+            var canManage = (await authorization.AuthorizeAsync(httpContext.User, httpContext, AppPermissions.CertificatesManage)).Succeeded;
+            if (!accessEvaluator.CanEditMetadata(httpContext.User, request, canManage))
+                return Results.Forbid();
+            var (outcome, reason) = await reports.RequestProbeAsync(request.Id, claimsMapper.GetName(httpContext.User), cancellationToken);
+            return outcome switch
+            {
+                Deployment.Probe.ProbeNowOutcome.ProbingOff => ApiProblem.Conflict("Probing is switched off."),
+                Deployment.Probe.ProbeNowOutcome.NotProbeable => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Not probeable", detail: $"This certificate is not probed: {reason}."),
+                _ => Results.Accepted()
+            };
+        }).RequireAuthorization(AppPermissions.CertificatesView);
 
         certificateRequests.MapGet("/{id:guid}", async (Guid id, CertificateRequestApiService service, IIssuerRegistry issuers, HttpContext httpContext, CancellationToken cancellationToken) =>
         {
@@ -477,6 +594,7 @@ public static class ApiEndpointMappings
                     ["publicKeyThumbprint"] = PublicKeyThumbprint.FromCertificatePem(downloadedCertPem)
                 }), cancellationToken);
 
+            await RecordRetrievalAsync(httpContext, request.Id, cancellationToken);
             return Results.Bytes(
                 System.Text.Encoding.ASCII.GetBytes(keyPem),
                 "application/x-pem-file",
@@ -537,6 +655,7 @@ public static class ApiEndpointMappings
                     ["publicKeyThumbprint"] = PublicKeyThumbprint.FromCertificatePem(certPem)
                 }), cancellationToken);
 
+            await RecordRetrievalAsync(httpContext, request.Id, cancellationToken);
             return Results.Bytes(pfxBytes, "application/x-pkcs12", $"{SafeFileName(request.CommonName)}.pfx");
         });
 
@@ -545,7 +664,10 @@ public static class ApiEndpointMappings
             Guid id,
             [FromQuery] string? format,
             [FromQuery] bool? pqc, // optional, as on /private-key
+            [FromQuery] bool? chain, // appends the CA certificate to pem, crt and p7b; DER holds one certificate
             CertificateRequestApiService service,
+            IIssuerRegistry issuers,
+            HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
             var request = await service.GetByIdAsync(new CertificateRequestId(id), cancellationToken);
@@ -555,23 +677,35 @@ public static class ApiEndpointMappings
             if (string.IsNullOrWhiteSpace(certPem))
                 return ApiProblem.NotFound();
 
+            // The same CA certificate the web UI used to append in the browser (GET /v1/ca/certificate): the default
+            // issuer's root. No CA yet means the leaf alone, as before.
+            string? caPem = null;
+            if (chain == true && await issuers.GetDefaultAsync(cancellationToken) is { } handle
+                && await issuers.ChainForAsync(handle.Issuer.Id, cancellationToken) is { Count: > 0 } caChain)
+                caPem = caChain[^1];
+
             var name = SafeFileName(request.CommonName);
-            return (format ?? "pem").ToLowerInvariant() switch
+            var leafText = caPem is null ? certPem : certPem.TrimEnd() + "\n" + caPem;
+            IResult file = (format ?? "pem").ToLowerInvariant() switch
             {
                 "cer" => Results.Bytes(
                     X509Certificate2.CreateFromPem(certPem).Export(X509ContentType.Cert),
                     "application/pkix-cert", $"{name}.cer"),
                 "p7b" => Results.Bytes(
-                    new X509Certificate2Collection(X509Certificate2.CreateFromPem(certPem))
+                    (caPem is null
+                        ? new X509Certificate2Collection(X509Certificate2.CreateFromPem(certPem))
+                        : new X509Certificate2Collection(new[] { X509Certificate2.CreateFromPem(certPem), X509Certificate2.CreateFromPem(caPem) }))
                         .Export(X509ContentType.Pkcs7)!,
                     "application/x-pkcs7-certificates", $"{name}.p7b"),
                 "crt" => Results.Bytes(
-                    System.Text.Encoding.ASCII.GetBytes(certPem),
+                    System.Text.Encoding.ASCII.GetBytes(leafText),
                     "application/x-x509-ca-cert", $"{name}.crt"),
                 _ => Results.Bytes(
-                    System.Text.Encoding.ASCII.GetBytes(certPem),
+                    System.Text.Encoding.ASCII.GetBytes(leafText),
                     "application/x-pem-file", $"{name}.pem")
             };
+            await RecordRetrievalAsync(httpContext, request.Id, cancellationToken);
+            return file;
         });
 
         // Public endpoint — no auth required, PKI clients must be able to fetch the CRL.
@@ -700,6 +834,53 @@ public static class ApiEndpointMappings
                 return ApiProblem.BadRequest("enabled must be true or false.");
 
             var result = await service.SetTwoPersonApprovalAsync(enabled, claimsMapper.GetName(httpContext.User), cancellationToken);
+            return Results.Ok(result);
+        }).RequireAuthorization("admin-role");
+
+        // Turning the check on makes the QueueConsumer contact the release feed, so it is admin-only and audited.
+        // It removes no protection, so it is not on the step-up or approval tables.
+        settingsGroup.MapPut("/update-check", async (
+            SetUpdateCheckRequest request,
+            CertificateRequestApiService service,
+            BackgroundJobs.IBackgroundJobQueue jobs,
+            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
+            CancellationToken cancellationToken) =>
+        {
+            if (request.Enabled is not { } enabled)
+                return ApiProblem.BadRequest("enabled must be true or false.");
+
+            var result = await service.SetUpdateCheckAsync(enabled, claimsMapper.GetName(httpContext.User), jobs, cancellationToken);
+            return Results.Ok(result);
+        }).RequireAuthorization("admin-role");
+
+        // Recording the EST enrolling device's address is a privacy choice (it can be a person's device), so it is
+        // admin-only and audited. Neither direction removes a protection, so it is not on the step-up or approval tables.
+        settingsGroup.MapGet("/probe", async (CertificateRequestApiService service, CancellationToken cancellationToken) =>
+            Results.Ok(CertificateRequestService.ProbeSettingsView(await service.GetSettingsAsync(cancellationToken))));
+
+        settingsGroup.MapPut("/probe", async (
+            ProbeSettingsRequest request,
+            IValidator<ProbeSettingsRequest> validator,
+            CertificateRequestApiService service,
+            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
+            CancellationToken cancellationToken) =>
+        {
+            var validation = await validator.ValidateAsync(request, cancellationToken);
+            if (!validation.IsValid)
+                return Results.ValidationProblem(validation.ToErrorDictionary());
+            return Results.Ok(await service.SetProbeSettingsAsync(request, claimsMapper.GetName(httpContext.User), cancellationToken));
+        }).RequireAuthorization("admin-role");
+
+        settingsGroup.MapPut("/est-peer-recording", async (
+            SetEstPeerRecordingRequest request,
+            CertificateRequestApiService service,
+            HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
+            CancellationToken cancellationToken) =>
+        {
+            if (request.Enabled is not { } enabled)
+                return ApiProblem.BadRequest("enabled must be true or false.");
+
+            var result = await service.SetEstPeerRecordingAsync(enabled, claimsMapper.GetName(httpContext.User), cancellationToken);
             return Results.Ok(result);
         }).RequireAuthorization("admin-role");
 
@@ -1166,6 +1347,10 @@ public static class ApiEndpointMappings
         v1.MapApprovalApi();
         v1.MapNoticeApi();
         v1.MapCertificateNoteApi();
+        Deployment.Sites.SiteEndpointMappings.MapSiteApi(v1);
+        Deployment.Geolocation.GeolocationEndpointMappings.MapGeolocationApi(v1);
+        Deployment.Map.DeploymentMapEndpointMappings.MapDeploymentMapApi(v1);
+        DataSubjects.DataSubjectEndpointMappings.MapDataSubjectApi(v1);
         v1.MapIssuerApi();
         v1.MapPqcApi();
         v1.MapPqcReportApi();
@@ -1651,6 +1836,29 @@ public sealed class CertificateRequestApiService(
 
     public Task<CaSettings> SetTwoPersonApprovalAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default)
         => certificateRequestService.SetTwoPersonApprovalAsync(enabled, performedBy, cancellationToken);
+
+    /// <summary>
+    /// Switches the update check; turning it on queues a check at once, so the first answer does not wait for
+    /// the next scheduler tick (up to <c>UpdateCheck:IntervalHours</c>) while the state reads Unreachable.
+    /// </summary>
+    public async Task<CaSettings> SetUpdateCheckAsync(bool enabled, string performedBy,
+        BackgroundJobs.IBackgroundJobQueue jobs, CancellationToken cancellationToken = default)
+    {
+        var wasOn = await db.Settings.AsNoTracking().Where(s => s.Id == 1)
+            .Select(s => s.CheckForUpdates).FirstOrDefaultAsync(cancellationToken);
+        var result = await certificateRequestService.SetUpdateCheckAsync(enabled, performedBy, cancellationToken);
+        if (enabled && !wasOn)
+            await jobs.EnqueueAsync(WellKnownJobTypes.UpdateCheck, "update-check", performedBy,
+                "update check switched on", cancellationToken: cancellationToken);
+        return result;
+    }
+
+    /// <summary>Turns recording of the EST enrolling device's address on or off.</summary>
+    public Task<CaSettings> SetEstPeerRecordingAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default)
+        => certificateRequestService.SetEstPeerRecordingAsync(enabled, performedBy, cancellationToken);
+
+    public Task<ProbeSettingsResponse> SetProbeSettingsAsync(ProbeSettingsRequest request, string performedBy, CancellationToken cancellationToken = default)
+        => certificateRequestService.SetProbeSettingsAsync(request, performedBy, cancellationToken);
 
     public Task<CertificateRequest?> GetByIdAsync(CertificateRequestId id, CancellationToken cancellationToken = default)
         => certificateRequestService.GetByIdAsync(id, cancellationToken);

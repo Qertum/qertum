@@ -1,0 +1,96 @@
+.map-section {
+    padding: 1rem;
+}
+
+.world-map {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--bg-primary);
+    border-radius: 0.5rem;
+}
+
+.map-point {
+    stroke: rgb(var(--ink));
+    stroke-width: 1;
+    fill-opacity: 0.85;
+    cursor: pointer;
+}
+
+.map-point:focus-visible,
+.map-point.selected {
+    outline: none;
+    stroke: rgb(var(--paper));
+    stroke-width: 2;
+}
+
+.map-point-current { fill: rgb(var(--success)); background: rgb(var(--success)); }
+.map-point-stale { fill: rgb(var(--error)); background: rgb(var(--error)); }
+.map-point-unreachable { fill: rgb(var(--warning)); background: rgb(var(--warning)); }
+.map-point-observed { fill: rgb(var(--primary)); background: rgb(var(--primary)); }
+
+.map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+}
+
+.map-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.map-swatch {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+}
+
+.map-note {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+}
+
+.map-filter {
+    width: auto;
+    min-width: 10rem;
+}
+
+.map-selected {
+    padding: 1rem;
+}
+
+.map-selected-title {
+    font-size: 1.1rem;
+    margin-bottom: 0.75rem;
+}
+
+.map-certificate-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.map-certificate-list li {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.sort-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+}

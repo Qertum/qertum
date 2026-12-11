@@ -840,6 +840,18 @@ public static class AcmeEndpointMappings
                 }
 
                 order.CertificateRequestId = (Guid)created.Id;
+                // Where each http-01 validation connected: the server that answered for the name. Saved with the
+                // request link, so every observation has its certificate and outlives the order's expiry cleanup.
+                // One row per address and name (the unique index): an order may hold one name twice, and a wildcard
+                // shares its authorization name with the base name; the earliest validation is the first sighting.
+                var sightings = order.Authorizations
+                    .SelectMany(authorization => authorization.Challenges
+                        .Where(c => c.Type == "http-01" && c.Status == "valid" && c.ValidatedAddress is not null && c.ValidatedAtUtc is not null)
+                        .Select(c => (Address: c.ValidatedAddress!, Name: authorization.IdentifierValue, At: c.ValidatedAtUtc!.Value)))
+                    .GroupBy(x => (x.Address, x.Name))
+                    .Select(g => g.MinBy(x => x.At));
+                foreach (var (address, name, at) in sightings)
+                    db.DeploymentObservations.Add(Deployment.DeploymentObservationRecorder.NewAcmeValidation(created.Id, address, name, at));
                 order.Status = "processing";
                 order.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
                 await db.SaveChangesAsync(ct);

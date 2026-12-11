@@ -24,6 +24,13 @@ public sealed class AcmeChallenge
 
     public DateTime? ValidatedAtUtc { get; set; }
 
+    /// <summary>
+    /// The address a valid http-01 validation connected to, after the address policy; null for dns-01. Copied into a
+    /// deployment observation when the order is finalized.
+    /// </summary>
+    [StringLength(DeploymentObservation.MaxAddressLength)]
+    public string? ValidatedAddress { get; set; }
+
     /// <summary>RFC 7807 problem-detail JSON stored when validation fails.</summary>
     [MaxLength(4096)]
     public string? ErrorJson { get; set; }

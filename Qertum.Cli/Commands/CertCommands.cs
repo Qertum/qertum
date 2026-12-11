@@ -25,6 +25,9 @@ internal static class CertCommands
         certCommand.Subcommands.Add(BuildRenew(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         certCommand.Subcommands.Add(BuildHistory(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         certCommand.Subcommands.Add(CertMetadataCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        certCommand.Subcommands.Add(CertObservationsCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        certCommand.Subcommands.Add(CertAcknowledgeCommands.Build(apiUrlOption, identityUrlOption, tokenOption));
+        certCommand.Subcommands.Add(CertProbeCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         certCommand.Subcommands.Add(CertNoteCommands.Build(apiUrlOption, identityUrlOption, tokenOption));
         return certCommand;
     }
@@ -209,7 +212,7 @@ internal static class CertCommands
         var cmd = new Command("download-cert",
             "Download an issued certificate as PEM, CRT, CER, PKCS#7 or PKCS#12 and print its subject key and issuer signature.\n" +
             "\n" +
-            "Creates a local file (or writes to stdout with --out -). Changes nothing on the server except, for --format pfx, an audited key export (PfxExported). Only an Issued request can be downloaded. pem, crt, cer and p7b carry the certificate only and never a private key; pfx bundles the private key and is refused unless you are the requester or an admin.\n" +
+            "Creates a local file (or writes to stdout with --out -). Changes nothing on the server except a retrieval record (deployment observations) and, for --format pfx, an audited key export (PfxExported). Only an Issued request can be downloaded. pem, crt, cer and p7b carry the certificate only and never a private key; pfx bundles the private key and is refused unless you are the requester or an admin.\n" +
             "Needs: certificates.view (plus being the requester or an admin for --format pfx).\n" +
             "Exit codes: 0 written; 1 not signed in, request not found, not Issued, no certificate or key available, access to the key refused, or conversion failed.\n" +
             "Output: 'written <path>' and the algorithm lines on stdout (on stderr when the certificate itself goes to stdout); no JSON output.\n" +
@@ -302,40 +305,32 @@ internal static class CertCommands
 
                 try
                 {
+                    // The certificate formats come from the server route, which records the retrieval; the bytes are
+                    // the ones this command used to build locally.
+                    var fetched = format == "pfx" ? serverPfx : await FetchCertificateBytesAsync(client, id, format, pqc, ct);
+                    if (fetched is null)
+                    {
+                        await Console.Error.WriteLineAsync("error: certificate is not available");
+                        return 1;
+                    }
+
                     if (format is "pem" or "crt")
                     {
                         if (outPath == "-")
                         {
-                            Console.Write(certPem);
+                            // Text goes through Console.Out (TerminalSafeWriter), never the raw stream.
+                            Console.Write(System.Text.Encoding.ASCII.GetString(fetched));
                             await DescribeAsync(Console.Error);
                             return 0;
                         }
                         var path = outPath ?? defaultName;
-                        await File.WriteAllTextAsync(path, certPem, ct);
+                        await File.WriteAllBytesAsync(path, fetched, ct);
                         await Console.Out.WriteLineAsync($"written   {path}");
                         await DescribeAsync(Console.Out);
                         return 0;
                     }
 
-                    byte[] bytes;
-                    switch (format)
-                    {
-                        case "cer":
-                        {
-                            using var cert = X509Certificate2.CreateFromPem(certPem);
-                            bytes = cert.Export(X509ContentType.Cert);
-                            break;
-                        }
-                        case "p7b":
-                        {
-                            using var cert = X509Certificate2.CreateFromPem(certPem);
-                            bytes = new X509Certificate2Collection(cert).Export(X509ContentType.Pkcs7)!;
-                            break;
-                        }
-                        default: // pfx — already assembled by the API
-                            bytes = serverPfx!;
-                            break;
-                    }
+                    var bytes = fetched;
 
                     if (outPath == "-")
                     {
@@ -362,6 +357,14 @@ internal static class CertCommands
 
         return cmd;
     }
+
+    /// <summary>
+    /// The certificate in <paramref name="format"/> (pem, crt, cer, p7b) from <c>GET /v1/certificate-requests/{id}/certificate</c>,
+    /// without the chain; null when the server has none.
+    /// </summary>
+    internal static Task<byte[]?> FetchCertificateBytesAsync(CertificateRequestsApiClient client, CertificateRequestId id,
+        string format, bool pqc, CancellationToken ct) =>
+        client.DownloadCertificateAsync(id, format, chain: false, pqc: pqc, ct);
 
     private static Command BuildDownloadKey(
         Option<string?> apiUrlOption,

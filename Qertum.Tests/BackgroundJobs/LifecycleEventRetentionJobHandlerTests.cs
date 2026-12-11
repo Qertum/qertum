@@ -57,10 +57,11 @@ public sealed class LifecycleEventRetentionJobHandlerTests
             context,
             Options.Create(new LifecycleEventsOptions { DiagnosticRetentionDays = 30 }),
             Options.Create(new AuditLogOptions()),
+            Options.Create(new DeploymentTrackingOptions()),
             new FakeTimeProvider(Now),
             NullLogger<LifecycleEventRetentionJobHandler>.Instance);
 
-        var (diagnostic, audit) = await service.SweepAsync(ct);
+        var (diagnostic, audit, _, _) = await service.SweepAsync(ct);
 
         Assert.Equal((1, 1), (diagnostic, audit));
         await using var check = database.CreateContext();

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using Serilog;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 namespace Microsoft.Extensions.Hosting;
@@ -96,7 +97,16 @@ public static class Extensions
             preserveStaticLogger: true,
             writeToProviders: true);
 
-        builder.Services.AddOpenTelemetry()
+        var openTelemetry = builder.Services.AddOpenTelemetry();
+        // Aspire sets OTEL_SERVICE_NAME; a deployment does not, and without a name every process would
+        // report unknown_service:dotnet and its series would merge with the others'.
+        if (string.IsNullOrWhiteSpace(builder.Configuration[Qertum.ServiceDefaults.OtlpExport.ServiceNameKey]))
+        {
+            var serviceName = Qertum.ServiceDefaults.OtlpExport.DefaultServiceName(builder.Environment.ApplicationName);
+            openTelemetry.ConfigureResource(resource => resource.AddService(serviceName));
+        }
+
+        openTelemetry
             .WithMetrics(metrics =>
             {
                 metrics.AddAspNetCoreInstrumentation()
@@ -114,7 +124,9 @@ public static class Extensions
                     )
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation()
+                    // Before any exporter: a Slack webhook URL's path is its token.
+                    .AddProcessor(new Qertum.ServiceDefaults.SecretUrlRedactionProcessor());
             });
 
         builder.AddOpenTelemetryExporters();
@@ -124,11 +136,18 @@ public static class Extensions
 
     private static void AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        var useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
-        if (useOtlpExporter)
+        switch (Qertum.ServiceDefaults.OtlpExport.Resolve(builder.Configuration))
         {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            case Qertum.ServiceDefaults.OtlpExportMode.AllSignals:
+                builder.Services.AddOpenTelemetry().UseOtlpExporter();
+                break;
+
+            case Qertum.ServiceDefaults.OtlpExportMode.MetricsOnly:
+                // Prometheus 3.x receives OTLP metrics, and nothing else, so traces and logs stay here.
+                var configuration = builder.Configuration;
+                builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddOtlpExporter(
+                    (exporter, _) => Qertum.ServiceDefaults.OtlpExport.ApplyMetricsSettings(exporter, configuration)));
+                break;
         }
     }
 

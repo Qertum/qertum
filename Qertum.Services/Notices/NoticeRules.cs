@@ -69,6 +69,8 @@ public static class NoticeRules
             return problem;
         if (options.EscalationAfterHours is < 1 or > 720)
             return "Notices:EscalationAfterHours must be between 1 and 720.";
+        if (options.RenewalNotDeployedDays is < 1 or > 365)
+            return "Notices:RenewalNotDeployedDays must be between 1 and 365.";
         if (options.RetentionDays is < 1 or > 3650)
             return "Notices:RetentionDays must be between 1 and 3650.";
         return null;

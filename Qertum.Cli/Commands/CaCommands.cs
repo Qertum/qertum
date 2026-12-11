@@ -18,6 +18,7 @@ internal static class CaCommands
         caCommand.Subcommands.Add(BuildCrl(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         caCommand.Subcommands.Add(BuildApproval(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         caCommand.Subcommands.Add(BuildStrength(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        caCommand.Subcommands.Add(BuildUpdateCheck(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         caCommand.Subcommands.Add(BuildRevokedIssuer(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         return caCommand;
     }
@@ -159,6 +160,73 @@ internal static class CaCommands
         Enum.TryParse<IssuerStrengthMode>(text, ignoreCase: true, out var mode) && Enum.IsDefined(mode) && !int.TryParse(text, out _)
             ? mode
             : null;
+
+    /// <summary><c>on</c> or <c>off</c> (any casing); null for anything else, numbers and booleans included.</summary>
+    internal static bool? ParseOnOff(string? text) =>
+        string.Equals(text, "on", StringComparison.OrdinalIgnoreCase) ? true
+        : string.Equals(text, "off", StringComparison.OrdinalIgnoreCase) ? false
+        : null;
+
+    private static Command BuildUpdateCheck(
+        Option<string?> apiUrlOption, Option<string?> identityUrlOption, Option<string?> tokenOption, Option<string> outputOption)
+    {
+        var command = new Command("update-check", "Whether the server checks the release feed for newer Qertum versions.");
+
+        var show = new Command("show", UpdateCheckShowHelp);
+        show.SetAction(async (result, ct) =>
+        {
+            var session = await SessionResolver.ResolveAsync(result, tokenOption, apiUrlOption, identityUrlOption, ct);
+            if (session is null) return 1;
+            return await CliApi.RunAsync(async () =>
+            {
+                var settings = await CliApi.CreateClient(session).GetSettingsAsync(ct);
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new UpdateCheckOutput(settings.CheckForUpdates ? "on" : "off"));
+                Console.WriteLine($"Update check: {(settings.CheckForUpdates ? "on" : "off")}");
+                return 0;
+            }, "reading CA settings needs settings.edit");
+        });
+        command.Subcommands.Add(show);
+
+        var stateArg = new Argument<string>("state") { Description = "New state: on or off." };
+        var set = new Command("set", UpdateCheckSetHelp);
+        set.Arguments.Add(stateArg);
+        set.SetAction(async (result, ct) =>
+        {
+            if (ParseOnOff(result.GetValue(stateArg)) is not { } enabled)
+            {
+                await Console.Error.WriteLineAsync($"error: unknown state '{result.GetValue(stateArg)}'; use on or off.");
+                return 1;
+            }
+            var session = await SessionResolver.ResolveAsync(result, tokenOption, apiUrlOption, identityUrlOption, ct);
+            if (session is null) return 1;
+            return await CliApi.RunAsync(async () =>
+            {
+                var updated = await CliApi.CreateClient(session).SetUpdateCheckAsync(enabled, ct);
+                var state = updated.CheckForUpdates ? "on" : "off";
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new UpdateCheckOutput(state));
+                Console.WriteLine($"Update check is now {state}");
+                return 0;
+            }, "changing the update check needs the admin role");
+        });
+        command.Subcommands.Add(set);
+        return command;
+    }
+
+    private const string UpdateCheckShowHelp =
+        "Show whether the update check is on.\n\n" +
+        "Prints 'Update check: on' or 'Update check: off'. The state it found is in qca version. Changes nothing.\n" +
+        "Needs: settings.edit or the admin role.\n" +
+        "Exit codes: 0 shown; 1 not signed in or the call failed (403 when you lack the permission).\n" +
+        "Output: --output json prints {\"updateCheck\":\"on\"|\"off\"}.\n" +
+        "Example: qca ca update-check show";
+
+    private const string UpdateCheckSetHelp =
+        "Turn the update check on or off.\n\n" +
+        "When on, the queue consumer asks the release feed on GitHub about once a day whether a newer Qertum release exists; the request carries no identifier of this installation and nothing is downloaded or installed. Leave it off on air-gapped installations. Changes the CA setting; when the state actually changes it writes an audit entry (UpdateCheckChanged) and raises a webhook. It does not ask for confirmation.\n" +
+        "Needs: the admin role (not a grantable permission).\n" +
+        "Exit codes: 0 set; 1 unknown state, not signed in, or the call failed (403 means you are not admin).\n" +
+        "Output: --output json prints {\"updateCheck\":\"on\"|\"off\"}.\n" +
+        "Example: qca ca update-check set on";
 
     private static Command BuildStrength(
         Option<string?> apiUrlOption, Option<string?> identityUrlOption, Option<string?> tokenOption, Option<string> outputOption)

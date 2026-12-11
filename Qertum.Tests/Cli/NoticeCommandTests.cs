@@ -56,6 +56,15 @@ public sealed class NoticeCommandTests
         Assert.Contains("Unknown", text);
     }
 
+    [Theory]
+    [InlineData("expiring", NoticeKind.Expiring)]
+    [InlineData("stalled", NoticeKind.RenewalStalled)]
+    [InlineData("failed", NoticeKind.RenewalFailed)]
+    [InlineData("not-deployed", NoticeKind.RenewalNotDeployed)]
+    [InlineData(null, null)]
+    public void KindOption_MapsToTheNoticeKind(string? option, NoticeKind? expected) =>
+        Assert.Equal(expected, NoticeCommands.KindOf(option));
+
     [Fact]
     public async Task List_PassesTheKindFilter()
     {

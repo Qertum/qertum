@@ -48,7 +48,8 @@ public static class ApprovalRoutes
         new("GET", "/v1/issuers/{id:guid}/private-key", ApprovalOperations.IssuerKeyExport, ApprovalGate.Always),
         new("POST", "/v1/issuers/{id:guid}/pfx", ApprovalOperations.IssuerPfxExport, ApprovalGate.Always),
         new("POST", "/v1/bulk-operations/{id:guid}/execute", ApprovalOperations.BulkRevoke, ApprovalGate.BulkRevokeOnly),
-        new("POST", "/v1/issuance-policies/{id:guid}/publish", ApprovalOperations.PolicyPublish, ApprovalGate.Always)
+        new("POST", "/v1/issuance-policies/{id:guid}/publish", ApprovalOperations.PolicyPublish, ApprovalGate.Always),
+        new("POST", "/v1/data-subjects/erasures/{id:guid}/execute", ApprovalOperations.DataSubjectErase, ApprovalGate.Always)
     ];
 
     private static readonly Dictionary<string, ApprovalRouteEntry> Index =

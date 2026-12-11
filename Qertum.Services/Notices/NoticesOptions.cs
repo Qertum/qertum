@@ -25,6 +25,12 @@ public sealed class NoticesOptions
     /// <summary>How long a stalled or failed renewal stays unresolved before the notice repeats at level 2, 1 to 720 hours.</summary>
     public int EscalationAfterHours { get; set; } = 24;
 
+    /// <summary>
+    /// Days before a deployed certificate expires at which its issued renewal, not yet seen deployed, raises
+    /// <see cref="NoticeKind.RenewalNotDeployed"/>, 1 to 365.
+    /// </summary>
+    public int RenewalNotDeployedDays { get; set; } = 7;
+
     /// <summary>Resolved notices older than this are deleted, 1 to 3650 days.</summary>
     public int RetentionDays { get; set; } = 90;
 }

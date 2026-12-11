@@ -38,6 +38,9 @@ public static class WebhookEventTitles
         [WellKnownWebhookEvents.IssuerStrengthChanged] = "Issuer strength rule changed",
         [WellKnownWebhookEvents.RevokedIssuerModeChanged] = "Revoked issuer mode changed",
         [WellKnownWebhookEvents.TwoPersonApprovalChanged] = "Two-person approval changed",
+        [WellKnownWebhookEvents.UpdateCheckChanged] = "Update check changed",
+        [WellKnownWebhookEvents.EstPeerRecordingChanged] = "EST peer recording changed",
+        [WellKnownWebhookEvents.ProbeSettingsChanged] = "Endpoint probe settings changed",
         [WellKnownWebhookEvents.BulkOperationCompleted] = "Bulk operation completed",
         [WellKnownWebhookEvents.IssuerRegistered] = "Issuer registered",
         [WellKnownWebhookEvents.IssuerCreated] = "Issuer created",
@@ -61,6 +64,7 @@ public static class WebhookEventTitles
         [WellKnownWebhookEvents.CertificateExpiring] = "Certificate expiring",
         [WellKnownWebhookEvents.RenewalStalled] = "Renewal stalled",
         [WellKnownWebhookEvents.RenewalFailed] = "Renewal failed",
+        [WellKnownWebhookEvents.RenewalNotDeployed] = "Renewal not deployed",
         [WellKnownWebhookEvents.AuditCheckpoint] = "Audit checkpoint"
     };
 

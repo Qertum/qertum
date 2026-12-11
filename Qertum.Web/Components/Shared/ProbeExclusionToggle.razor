@@ -1,0 +1,61 @@
+@using System.Net
+@* "Never probe this certificate": shown to everyone who can see the page; the API decides (the requester or
+   certificates.manage), like the metadata card. Applies at once through its own endpoint. *@
+@inject CertificateRequestsApiClient CertificateRequestsApiClient
+
+<div class="detail-card animate-in mt-4" id="detail-probe" data-test="probe-card">
+    <div class="detail-card-title d-flex align-items-center gap-2">
+        <span class="bi bi-broadcast detail-card-icon cyan"></span>
+        Endpoint probe
+    </div>
+    <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="never-probe" @key="renderKey"
+               checked="@excluded" disabled="@saving" @onchange="OnChangedAsync" />
+        <label class="form-check-label" for="never-probe">Never probe this certificate</label>
+    </div>
+    <div class="form-help mt-2">
+        When the administrator has switched the endpoint probe on, the CA connects to this certificate's names to see
+        which certificate they serve. Turn this on to leave this certificate out; its renewals keep the setting.
+    </div>
+    @if (error is not null)
+    {
+        <div class="form-help text-danger mt-2" data-test="never-probe-error">@error</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CertificateRequest Certificate { get; set; } = default!;
+
+    private bool excluded;
+    private bool saving;
+    private string? error;
+    private int renderKey;
+
+    protected override void OnParametersSet() => excluded = Certificate.ProbeExcluded;
+
+    private async Task OnChangedAsync(ChangeEventArgs args)
+    {
+        if (saving) return;
+        var wanted = args.Value is bool b ? b : string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        saving = true;
+        error = null;
+        try
+        {
+            var report = await CertificateRequestsApiClient.SetProbeExclusionAsync(Certificate.Id, wanted);
+            excluded = report.Excluded;
+        }
+        catch (ApiProblemException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            error = ex.WithCorrelationId("Only the requester of this certificate or someone with certificates.manage can change whether it is probed.");
+        }
+        catch (Exception ex)
+        {
+            error = ex.WithCorrelationId($"Failed to change the probe setting: {ex.Message}");
+        }
+        finally
+        {
+            saving = false;
+            renderKey++; // re-render the box from the stored value, also after a refusal
+        }
+    }
+}

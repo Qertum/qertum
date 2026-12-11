@@ -45,10 +45,13 @@ public static class ApprovalOperations
     /// <summary>Publishing an issuance policy version.</summary>
     public const string PolicyPublish = "policy-publish";
 
+    /// <summary>Executing a data-subject erasure.</summary>
+    public const string DataSubjectErase = "data-subject-erase";
+
     private static readonly HashSet<string> All = new(StringComparer.Ordinal)
     {
         KeyExport, PfxExport, IssuerCreateIntermediate, IssuerRenew, IssuerInstallCertificate, IssuerUploadCrl,
-        IssuerMakeDefault, IssuerRetire, IssuerArchive, IssuerDelete, IssuerKeyExport, IssuerPfxExport, BulkRevoke, PolicyPublish
+        IssuerMakeDefault, IssuerRetire, IssuerArchive, IssuerDelete, IssuerKeyExport, IssuerPfxExport, BulkRevoke, PolicyPublish, DataSubjectErase
     };
 
     /// <summary>True when <paramref name="operation"/> is one of the gated operations.</summary>

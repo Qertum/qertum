@@ -62,7 +62,7 @@ internal sealed class SaveNotificationSubscriptionRequestValidator : AbstractVal
 
         if (target.Channel is not { } kind)
         {
-            yield return (string.Empty, "Each target needs a \"channel\": Webhook or Email.");
+            yield return (string.Empty, "Each target needs a \"channel\": Webhook, Email or Slack.");
             yield break;
         }
 
@@ -107,6 +107,19 @@ internal sealed class SaveNotificationSubscriptionRequestValidator : AbstractVal
                 // does not belong (and the family carries no contact to add).
                 if (email.IncludeCertificateContact && family != WebhookEventFamily.Notice)
                     yield return ("IncludeCertificateContact", "Only the Notice family carries the certificate's contact.");
+                break;
+
+            case SaveSlackTargetRequest slack:
+                // null keeps the stored URL, which only an existing target has; the URL cannot be cleared.
+                if (slack.Url is null)
+                {
+                    if (slack.Id is null)
+                        yield return ("Url", SlackWebhookUrl.MissingMessage);
+                }
+                else if (SlackWebhookUrl.IsWorkflowTrigger(slack.Url))
+                    yield return ("Url", SlackWebhookUrl.WorkflowTriggerMessage);
+                else if (!SlackWebhookUrl.TryParse(slack.Url, out _, out _))
+                    yield return ("Url", SlackWebhookUrl.RefusedMessage);
                 break;
         }
     }

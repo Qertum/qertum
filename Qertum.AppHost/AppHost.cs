@@ -45,6 +45,12 @@ var apiService = builder.AddDotnetProject("apiservice", "../Qertum.ApiService/Qe
 
 apiService.WithEnvironment("Identity__Authority", identityService.GetEndpoint("https"));
 
+// Geolocation in development: the database pinned in the deploy Dockerfiles, downloaded here (git-ignored); without the
+// file geolocation stays off. The images carry their own copy (deploy/*/Dockerfile, stage geoip).
+var geoDatabase = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", ".cache", "geoip", "dbip-city-lite.mmdb"));
+if (File.Exists(geoDatabase))
+    apiService.WithEnvironment("Geolocation__DatabasePath", geoDatabase);
+
 // Register the queue consumer and delay its startup until the API service is ready.
 // The consumer shares the cache so that finalising a revocation can evict the published CRL
 // instead of leaving relying parties with a stale one until its TTL runs out.

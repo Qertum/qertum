@@ -37,6 +37,7 @@ public sealed class CertificateRequestDbContext(
     public DbSet<CertificateRequest> CertificateRequests => Set<CertificateRequest>();
 
     public DbSet<CaSettings> Settings => Set<CaSettings>();
+    public DbSet<UpdateCheckStatus> UpdateCheckStatus => Set<UpdateCheckStatus>();
 
     /// <summary>Time-limited exceptions to PQC stage enforcement.</summary>
     public DbSet<PqcException> PqcExceptions => Set<PqcException>();
@@ -76,6 +77,13 @@ public sealed class CertificateRequestDbContext(
 
     /// <summary>Administrative notes on certificate requests.</summary>
     public DbSet<CertificateNote> CertificateNotes => Set<CertificateNote>();
+    public DbSet<DeploymentObservation> DeploymentObservations => Set<DeploymentObservation>();
+    public DbSet<ProbeTarget> ProbeTargets => Set<ProbeTarget>();
+    public DbSet<ProbeStateChange> ProbeStateChanges => Set<ProbeStateChange>();
+    public DbSet<CertificateName> CertificateNames => Set<CertificateName>();
+    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<SiteRange> SiteRanges => Set<SiteRange>();
+    public DbSet<DataSubjectErasure> DataSubjectErasures => Set<DataSubjectErasure>();
 
     /// <summary>Certificate authorities known to this server.</summary>
     public DbSet<Issuer> Issuers => Set<Issuer>();
@@ -185,6 +193,11 @@ public sealed class CertificateRequestDbContext(
         // before 1.0.0-rc3; PrivateKeyAtRest.EncryptPlainKeysAsync rewrites such rows at API start.
         certificateRequest.Property(r => r.PqcPrivateKeyPem).HasConversion(privateKeyConverter);
 
+        var updateCheck = modelBuilder.Entity<UpdateCheckStatus>();
+        updateCheck.ToTable(t => t.HasCheckConstraint("CK_UpdateCheckStatus_Id", "\"Id\" = 1"));
+        updateCheck.HasKey(s => s.Id);
+        updateCheck.Property(s => s.Id).ValueGeneratedNever();
+
         var caSettings = modelBuilder.Entity<CaSettings>();
         caSettings.ToTable(t => t.HasCheckConstraint("CK_CaSettings_Id", "\"Id\" = 1"));
         caSettings.HasKey(s => s.Id);
@@ -259,6 +272,11 @@ public sealed class CertificateRequestDbContext(
             v => v == null ? null : webhookProtector.Protect(v),
             v => DecryptOrPassThrough(webhookProtector, v));
 
+        var slackUrlProtector = dataProtectionProvider.CreateProtector("Qertum.Services.SlackWebhookUrl");
+        var slackUrlConverter = new ValueConverter<string?, string?>(
+            v => v == null ? null : slackUrlProtector.Protect(v),
+            v => DecryptOrPassThrough(slackUrlProtector, v));
+
         var subscription = modelBuilder.Entity<NotificationSubscription>();
         subscription.HasKey(n => n.Id);
         subscription.Property(n => n.Id)
@@ -278,12 +296,14 @@ public sealed class CertificateRequestDbContext(
         target.Property(t => t.Channel).HasConversion<string>().HasMaxLength(20);
         target.HasDiscriminator(t => t.Channel)
             .HasValue<WebhookTarget>(NotificationChannelKind.Webhook)
-            .HasValue<EmailTarget>(NotificationChannelKind.Email);
+            .HasValue<EmailTarget>(NotificationChannelKind.Email)
+            .HasValue<SlackTarget>(NotificationChannelKind.Slack);
         target.HasIndex(t => t.SubscriptionId);
         var webhookTarget = modelBuilder.Entity<WebhookTarget>();
         webhookTarget.Property(t => t.Url).IsRequired().HasMaxLength(2000);
         webhookTarget.Property(t => t.Secret).HasConversion(webhookSecretConverter);
         modelBuilder.Entity<EmailTarget>().PrimitiveCollection(t => t.Recipients);
+        modelBuilder.Entity<SlackTarget>().Property(t => t.Url).HasColumnName("SlackUrl").HasConversion(slackUrlConverter);
 
         var delivery = modelBuilder.Entity<NotificationDelivery>();
         delivery.HasKey(d => d.Id);
@@ -424,6 +444,75 @@ public sealed class CertificateRequestDbContext(
         // The timeline reads one request's notes in order. No foreign key: the request's deletion removes its notes
         // explicitly (SQLite cascades only with foreign keys on).
         certificateNote.HasIndex(n => new { n.RequestId, n.CreatedAtUtc });
+
+        var observation = modelBuilder.Entity<DeploymentObservation>();
+        observation.HasKey(o => o.Id);
+        observation.Property(o => o.CertificateRequestId).HasConversion(id => id.Value, g => new CertificateRequestId(g));
+        observation.Property(o => o.Source).HasConversion<string>().HasMaxLength(20);
+        observation.Property(o => o.Address).HasMaxLength(DeploymentObservation.MaxAddressLength);
+        observation.Property(o => o.Identifier).HasMaxLength(DeploymentObservation.MaxIdentifierLength);
+        // One row per request, source and address; an ACME row also per name, because one server often answers for
+        // several. SQLite treats NULLs as distinct, so each shape gets its own filtered index. No foreign key: the
+        // request's deletion removes its rows explicitly.
+        observation.HasIndex(o => new { o.CertificateRequestId, o.Source, o.Address }).IsUnique()
+            .HasFilter("\"Address\" IS NOT NULL AND \"Source\" NOT IN ('AcmeValidation', 'Probe', 'Acknowledgement')");
+        // Two indexes share these columns: each is named, or EF folds them into one (the later filter wins).
+        observation.HasIndex(o => new { o.CertificateRequestId, o.Address, o.Identifier }, "IX_DeploymentObservations_AcmeValidation").IsUnique()
+            .HasFilter("\"Source\" = 'AcmeValidation'");
+        observation.HasIndex(o => o.CertificateRequestId).IsUnique()
+            .HasFilter("\"Source\" = 'Retrieved'")
+            .HasDatabaseName("IX_DeploymentObservations_Retrieved");
+        // A probe sighting is per address and name, like an ACME one, but kept apart so the two never collide.
+        observation.HasIndex(o => new { o.CertificateRequestId, o.Address, o.Identifier }, "IX_DeploymentObservations_Probe").IsUnique()
+            .HasFilter("\"Source\" = 'Probe'");
+        // A reported installation, per address and name; kept apart from probe sightings so reported never overwrites observed.
+        observation.HasIndex(o => new { o.CertificateRequestId, o.Address, o.Identifier }, "IX_DeploymentObservations_Acknowledgement").IsUnique()
+            .HasFilter("\"Source\" = 'Acknowledgement'");
+        observation.HasIndex(o => o.LastSeenUtc);
+
+        // Sites: a name once ignoring case, a network in at most one site. No foreign key: deleting a site deletes its
+        // ranges explicitly.
+        var site = modelBuilder.Entity<Site>();
+        site.HasKey(x => x.Id);
+        site.Property(x => x.Id).HasConversion(id => id.Value, g => new SiteId(g));
+        site.Property(x => x.Name).UseCollation("NOCASE");
+        site.HasIndex(x => x.Name).IsUnique();
+        var siteRange = modelBuilder.Entity<SiteRange>();
+        siteRange.HasKey(x => x.Id);
+        siteRange.Property(x => x.SiteId).HasConversion(id => id.Value, g => new SiteId(g));
+        siteRange.HasIndex(x => x.Network).IsUnique();
+        siteRange.HasIndex(x => x.SiteId);
+
+        // Data-subject erasures: the query is stored only while pending; executed and expired rows keep counts.
+        var erasure = modelBuilder.Entity<DataSubjectErasure>();
+        erasure.HasKey(x => x.Id);
+        erasure.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        erasure.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+
+        // Endpoint probe: current state per (request, name, address, port), a row per change, and the names of
+        // every issued certificate. No foreign keys: the request's deletion removes its rows explicitly.
+        var probeTarget = modelBuilder.Entity<ProbeTarget>();
+        probeTarget.HasKey(t => t.Id);
+        probeTarget.Property(t => t.CertificateRequestId).HasConversion(id => id.Value, g => new CertificateRequestId(g));
+        probeTarget.Property(t => t.State).HasConversion<string>().HasMaxLength(20);
+        probeTarget.Property(t => t.UnreachableReason).HasConversion<string>().HasMaxLength(20);
+        probeTarget.HasIndex(t => new { t.CertificateRequestId, t.Name, t.Address, t.Port }).IsUnique()
+            .HasFilter("\"Address\" IS NOT NULL");
+        probeTarget.HasIndex(t => new { t.CertificateRequestId, t.Name, t.Port }).IsUnique()
+            .HasFilter("\"Address\" IS NULL")
+            .HasDatabaseName("IX_ProbeTargets_NoAddress");
+        probeTarget.HasIndex(t => t.LastCheckedUtc);
+
+        var probeChange = modelBuilder.Entity<ProbeStateChange>();
+        probeChange.HasKey(c => c.Id);
+        probeChange.Property(c => c.FromState).HasConversion<string>().HasMaxLength(20);
+        probeChange.Property(c => c.ToState).HasConversion<string>().HasMaxLength(20);
+        probeChange.HasIndex(c => new { c.ProbeTargetId, c.AtUtc });
+
+        var certificateName = modelBuilder.Entity<CertificateName>();
+        certificateName.HasKey(n => new { n.CertificateRequestId, n.Name });
+        certificateName.Property(n => n.CertificateRequestId).HasConversion(id => id.Value, g => new CertificateRequestId(g));
+        certificateName.HasIndex(n => n.Name);
 
 
         var issuancePolicy = modelBuilder.Entity<IssuancePolicy>();

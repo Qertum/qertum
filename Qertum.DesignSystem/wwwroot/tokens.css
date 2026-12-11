@@ -63,7 +63,10 @@
     /* Text: paper, 72 % and the brand muted */
     --text-primary: rgb(var(--paper));
     --text-secondary: rgb(180, 182, 181);
-    --text-muted: rgb(var(--gray-500));
+    /* Muted and error text are lighter than the brand fills: #7C8784 and #C9485A as text fall below 4.5:1 (WCAG 2.2 AA)
+       on the card surfaces. Use the brand values for fills, borders and icons, these for text. */
+    --text-muted: rgb(148, 159, 156);   /* #949F9C: >= 5:1 on every surface */
+    --text-error: rgb(var(--error-light));
     --text-heading: rgb(var(--paper));
     --text-accent: rgb(180, 182, 181);
 

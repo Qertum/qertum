@@ -6,4 +6,6 @@ cd /app/queueconsumer
 # that opened the database before its tables existed kept failing with "no such table" afterwards. The AppHost and
 # the multi-container compose file order the CA hosts after the API the same way.
 until bash -c 'exec 3<>/dev/tcp/127.0.0.1/8082' 2>/dev/null; do sleep 0.5; done
+# One environment feeds every process here: each sets its own OpenTelemetry name, or Prometheus would merge them.
+export OTEL_SERVICE_NAME="queueconsumer"
 exec dotnet /app/queueconsumer/Qertum.QueueConsumer.dll

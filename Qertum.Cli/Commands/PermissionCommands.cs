@@ -84,7 +84,7 @@ internal static class PermissionCommands
         var roleArg = new Argument<string>("role") { Description = "Role name as the identity provider spells it (matching ignores case). Required. The built-in admin role cannot be set." };
         var permissionOpt = new Option<string[]>("--permission")
         {
-            Description = "Permission to grant, for example certificates.view, certificates.create, certificates.manage, certificates.ca, settings.edit or policies.publish (see 'qca permissions me' for the full list). Repeat the option or space-separate values. Replaces the role's current set. Required unless --clear is given; cannot be combined with --clear.",
+            Description = "Permission to grant, for example certificates.view, certificates.create, certificates.manage, certificates.ca, settings.edit, policies.publish or deployments.report (see 'qca permissions me' for the full list). Repeat the option or space-separate values. Replaces the role's current set. Required unless --clear is given; cannot be combined with --clear.",
             AllowMultipleArgumentsPerToken = true
         };
         permissionOpt.Aliases.Add("-p");

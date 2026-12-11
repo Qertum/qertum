@@ -706,6 +706,36 @@ public sealed class CertificateRequestsApiClient(HttpClient httpClient, TimeProv
         return (await response.Content.ReadFromJsonAsync(Json.CaSettings, cancellationToken))!;
     }
 
+    /// <summary>Turns the optional update check on or off. Admin only.</summary>
+    public async Task<CaSettings> SetUpdateCheckAsync(bool enabled, CancellationToken cancellationToken = default)
+    {
+        var response = await httpClient.PutAsJsonAsync("v1/settings/update-check",
+            new SetUpdateCheckRequest { Enabled = enabled }, Json.SetUpdateCheckRequest, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.CaSettings, cancellationToken))!;
+    }
+
+    /// <summary>Turns recording of the EST enrolling device's address on or off. Admin only.</summary>
+    /// <summary>The endpoint probe settings (<c>settings.edit</c>).</summary>
+    public async Task<ProbeSettingsResponse> GetProbeSettingsAsync(CancellationToken cancellationToken = default) =>
+        (await GetJsonAsync("v1/settings/probe", Json.ProbeSettingsResponse, cancellationToken))!;
+
+    /// <summary>Replaces the endpoint probe settings (admin only).</summary>
+    public async Task<ProbeSettingsResponse> SetProbeSettingsAsync(ProbeSettingsRequest request, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync("v1/settings/probe", request, Json.ProbeSettingsRequest, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.ProbeSettingsResponse, cancellationToken))!;
+    }
+
+    public async Task<CaSettings> SetEstPeerRecordingAsync(bool enabled, CancellationToken cancellationToken = default)
+    {
+        var response = await httpClient.PutAsJsonAsync("v1/settings/est-peer-recording",
+            new SetEstPeerRecordingRequest { Enabled = enabled }, Json.SetEstPeerRecordingRequest, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.CaSettings, cancellationToken))!;
+    }
+
     /// <summary>Turns two-person approval of sensitive operations on or off. Admin only.</summary>
     public async Task<CaSettings> SetTwoPersonApprovalAsync(bool enabled, CancellationToken cancellationToken = default)
     {
@@ -826,6 +856,172 @@ public sealed class CertificateRequestsApiClient(HttpClient httpClient, TimeProv
 
         await response.EnsureSuccessOrThrowAsync(cancellationToken);
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Downloads an issued certificate from the server (<c>pem</c>, <c>crt</c>, <c>cer</c> or <c>p7b</c>), which records the
+    /// retrieval. <paramref name="chain"/> appends the CA certificate to pem, crt and p7b. Null when there is no certificate.
+    /// </summary>
+    public async Task<byte[]?> DownloadCertificateAsync(CertificateRequestId id, string format, bool chain = false, bool pqc = false,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await httpClient.GetAsync(
+            $"v1/certificate-requests/{id}/certificate?format={Uri.EscapeDataString(format)}&chain={(chain ? "true" : "false")}&pqc={(pqc ? "true" : "false")}",
+            cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Where the certificate of <paramref name="id"/> was seen (ACME validation, EST peer, retrieval), newest first;
+    /// null when the request does not exist.
+    /// </summary>
+    public async Task<IReadOnlyList<DeploymentObservationInfo>?> GetObservationsAsync(CertificateRequestId id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"v1/certificate-requests/{id}/observations", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.ListDeploymentObservationInfo, cancellationToken) ?? [];
+    }
+
+    /// <summary>The endpoint probe report of a request, or null when it does not exist.</summary>
+    public async Task<ProbeReport?> GetProbeReportAsync(CertificateRequestId id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"v1/certificate-requests/{id}/probes", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.ProbeReport, cancellationToken);
+    }
+
+    /// <summary>A page of the request's probe state changes, newest first, or null when it does not exist.</summary>
+    public async Task<PagedResult<ProbeStateChangeInfo>?> GetProbeHistoryAsync(CertificateRequestId id, int page = 1, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"v1/certificate-requests/{id}/probes/history?page={page}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.PagedResultProbeStateChangeInfo, cancellationToken);
+    }
+
+    /// <summary>Sets or clears never-probe for a request (requester or <c>certificates.manage</c>).</summary>
+    public async Task<ProbeReport> SetProbeExclusionAsync(CertificateRequestId id, bool excluded, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"v1/certificate-requests/{id}/probe-exclusion",
+            new SetProbeExclusionRequest { Excluded = excluded }, Json.SetProbeExclusionRequest, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.ProbeReport, cancellationToken))!;
+    }
+
+    /// <summary>
+    /// Reports that the certificate is installed at a name and address (<c>deployments.report</c>, owner or admin);
+    /// stored as a reported observation. False when the request does not exist.
+    /// </summary>
+    public async Task<bool> AcknowledgeDeploymentAsync(CertificateRequestId id, AcknowledgeDeploymentRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync($"v1/certificate-requests/{id}/acknowledgements", body,
+            Json.AcknowledgeDeploymentRequest, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Where issued, unexpired certificates are deployed (<c>certificates.view</c>); null filters mean any.</summary>
+    public async Task<DeploymentMap> GetDeploymentMapAsync(IssuerId? issuerId = null, string? template = null, string? ownerTeam = null,
+        DeploymentMapState? state = null, CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>();
+        if (issuerId is { } issuer) query.Add($"issuerId={issuer.Value}");
+        if (!string.IsNullOrWhiteSpace(template)) query.Add($"template={Uri.EscapeDataString(template)}");
+        if (!string.IsNullOrWhiteSpace(ownerTeam)) query.Add($"ownerTeam={Uri.EscapeDataString(ownerTeam)}");
+        if (state is { } s) query.Add($"state={s}");
+        var url = "v1/deployment-map" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
+        using var response = await httpClient.GetAsync(url, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.DeploymentMap, cancellationToken))!;
+    }
+
+    /// <summary>The embedded geolocation database: availability, build date, attribution (<c>certificates.view</c>).</summary>
+    public async Task<GeolocationInfo> GetGeolocationInfoAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync("v1/geolocation", cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.GeolocationInfo, cancellationToken))!;
+    }
+
+    /// <summary>Every value the CA database holds for one person (admin; on the step-up table).</summary>
+    public async Task<DataSubjectReport> ExportDataSubjectAsync(DataSubjectQuery query, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("v1/data-subjects/export", query, Json.DataSubjectQuery, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.DataSubjectReport, cancellationToken))!;
+    }
+
+    /// <summary>Creates a pending data-subject erasure and returns it with its preview (admin).</summary>
+    public async Task<DataSubjectErasureCreated> CreateDataSubjectErasureAsync(DataSubjectQuery query, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("v1/data-subjects/erasures", query, Json.DataSubjectQuery, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.DataSubjectErasureCreated, cancellationToken))!;
+    }
+
+    /// <summary>Executes a pending erasure once (admin; step-up and two-person approval <c>data-subject-erase</c>).</summary>
+    public async Task<DataSubjectErasureResult> ExecuteDataSubjectErasureAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsync($"v1/data-subjects/erasures/{id}/execute", null, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.DataSubjectErasureResult, cancellationToken))!;
+    }
+
+    /// <summary>Every site, by name (<c>certificates.view</c>).</summary>
+    public async Task<IReadOnlyList<SiteInfo>> ListSitesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync("v1/sites", cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.ListSiteInfo, cancellationToken) ?? [];
+    }
+
+    /// <summary>One site, or null when it does not exist (<c>certificates.view</c>).</summary>
+    public async Task<SiteInfo?> GetSiteAsync(SiteId id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"v1/sites/{id}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.SiteInfo, cancellationToken);
+    }
+
+    /// <summary>Creates a site (admin).</summary>
+    public async Task<SiteInfo> CreateSiteAsync(SaveSiteRequest body, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("v1/sites", body, Json.SaveSiteRequest, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.SiteInfo, cancellationToken))!;
+    }
+
+    /// <summary>Replaces a site (admin); null when it does not exist.</summary>
+    public async Task<SiteInfo?> UpdateSiteAsync(SiteId id, SaveSiteRequest body, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"v1/sites/{id}", body, Json.SaveSiteRequest, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.SiteInfo, cancellationToken);
+    }
+
+    /// <summary>Deletes a site and its ranges (admin); false when it does not exist.</summary>
+    public async Task<bool> DeleteSiteAsync(SiteId id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync($"v1/sites/{id}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Queues a probe of the request now (requester or <c>certificates.manage</c>).</summary>
+    public async Task RequestProbeAsync(CertificateRequestId id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsync($"v1/certificate-requests/{id}/probe", null, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
     }
 
     public async Task<byte[]> DownloadCaCertificateAsync(string format = "pem", CancellationToken cancellationToken = default)

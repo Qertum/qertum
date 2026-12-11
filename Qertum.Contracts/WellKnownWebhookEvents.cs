@@ -75,6 +75,15 @@ public static class WellKnownWebhookEvents
     /// <summary>The <c>TwoPersonApprovalChanged</c> event: the two-person approval switch was turned on or off.</summary>
     public const string TwoPersonApprovalChanged = "TwoPersonApprovalChanged";
 
+    /// <summary>The <c>UpdateCheckChanged</c> event: the optional update check was turned on or off.</summary>
+    public const string UpdateCheckChanged = "UpdateCheckChanged";
+
+    /// <summary>The <c>EstPeerRecordingChanged</c> event: recording the EST enrolling device's address was turned on or off.</summary>
+    public const string EstPeerRecordingChanged = "EstPeerRecordingChanged";
+
+    /// <summary>The <c>ProbeSettingsChanged</c> event: endpoint probing was switched, or its networks, names or ports changed.</summary>
+    public const string ProbeSettingsChanged = "ProbeSettingsChanged";
+
     // Bulk operations.
     /// <summary>The <c>BulkOperationCompleted</c> event (audit action of the same name).</summary>
     public const string BulkOperationCompleted = "BulkOperationCompleted";
@@ -132,6 +141,9 @@ public static class WellKnownWebhookEvents
     /// <summary>A renewal was rejected by the pipeline.</summary>
     public const string RenewalFailed = "RenewalFailed";
 
+    /// <summary>A renewal of a deployed certificate is issued but not seen deployed, close to the old certificate's expiry.</summary>
+    public const string RenewalNotDeployed = "RenewalNotDeployed";
+
     /// <summary>The head of every audit hash chain, sent periodically as an off-host anchor.</summary>
     public const string AuditCheckpoint = "AuditCheckpoint";
 
@@ -144,7 +156,8 @@ public static class WellKnownWebhookEvents
         [WebhookEventFamily.Settings] = new HashSet<string>(StringComparer.Ordinal)
         {
             SettingsUpdated, RolePermissionsUpdated, RolePermissionsRenamed, PqcStageChanged,
-            PqcExceptionCreated, PqcExceptionRevoked, CaApprovalRuleChanged, TwoPersonApprovalChanged, IssuerStrengthChanged, RevokedIssuerModeChanged
+            PqcExceptionCreated, PqcExceptionRevoked, CaApprovalRuleChanged, TwoPersonApprovalChanged, IssuerStrengthChanged, RevokedIssuerModeChanged,
+            UpdateCheckChanged, EstPeerRecordingChanged, ProbeSettingsChanged
         },
         [WebhookEventFamily.Template] = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -169,7 +182,7 @@ public static class WellKnownWebhookEvents
         },
         [WebhookEventFamily.Notice] = new HashSet<string>(StringComparer.Ordinal)
         {
-            CertificateExpiring, RenewalStalled, RenewalFailed
+            CertificateExpiring, RenewalStalled, RenewalFailed, RenewalNotDeployed
         },
         [WebhookEventFamily.Audit] = new HashSet<string>(StringComparer.Ordinal)
         {

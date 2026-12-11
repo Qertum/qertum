@@ -60,7 +60,12 @@
     private string? error;
     private NotificationChannelKind? loaded;
 
-    private string ChannelName => Channel == NotificationChannelKind.Email ? "email" : "webhook";
+    private string ChannelName => Channel switch
+    {
+        NotificationChannelKind.Email => "email",
+        NotificationChannelKind.Slack => "Slack",
+        _ => "webhook"
+    };
 
     protected override async Task OnParametersSetAsync()
     {

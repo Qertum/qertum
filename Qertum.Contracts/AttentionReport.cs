@@ -46,7 +46,10 @@ public enum AttentionKind
     OpenNotices,
 
     /// <summary>Other people's requests for a second administrator's approval of a sensitive operation are waiting for a decision.</summary>
-    ApprovalsWaiting
+    ApprovalsWaiting,
+
+    /// <summary>The optional update check found a Qertum release newer than the running server.</summary>
+    UpdateAvailable
 }
 
 /// <summary>How urgent an attention item is.</summary>

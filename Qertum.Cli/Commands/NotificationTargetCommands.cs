@@ -15,10 +15,10 @@ internal static class NotificationTargetCommands
 {
     private const string ListHelp =
         "List a subscription's targets.\n\n" +
-        "Read-only. One line per target: id, channel, on/off, and the webhook URL (and whether it is signed) or the email recipients.\n" +
+        "Read-only. One line per target: id, channel, on/off, and the webhook URL (and whether it is signed), the email recipients, or the masked Slack URL.\n" +
         "Needs: settings.edit.\n" +
         "Exit codes: 0 listed; 1 not signed in, no subscription with that id, or the call failed.\n" +
-        "Output: --output json prints the targets as an array (never a secret, only hasSecret).\n" +
+        "Output: --output json prints the targets as an array (never a secret or Slack URL, only hasSecret, hasUrl and maskedUrl).\n" +
         "Example: qca notifications targets list 3f2c9a1e-0000-0000-0000-000000000000";
 
     private const string AddWebhookHelp =
@@ -36,6 +36,22 @@ internal static class NotificationTargetCommands
         "Exit codes: 0 added; 1 not signed in, no subscription with that id, email not configured, already 10 targets, the server refused the input, or the call failed.\n" +
         "Output: the new target as key/value lines; --output json prints it as an object.\n" +
         "Example: qca notifications targets add email 3f2c9a1e-0000-0000-0000-000000000000 --to pki@example.com --to ops@example.com --include-contact";
+
+    private const string AddSlackHelp =
+        "Add a Slack target.\n\n" +
+        "Creates a target that posts every event of the subscription to a Slack channel as a formatted message, through a Slack incoming webhook (https://hooks.slack.com/services/..., created in a Slack app under Incoming Webhooks; Workflow Builder webhooks are not supported). The URL is a credential: pass --slack-url - and pipe it in, so it stays out of shell history and process listings. It is stored encrypted and only shown masked. Under the 'Listed public' destination policy an administrator first adds a rule for https://hooks.slack.com ('qca webhooks destinations').\n" +
+        "Needs: settings.edit.\n" +
+        "Exit codes: 0 added; 1 not signed in, no subscription with that id, not an incoming-webhook URL, already 10 targets, the server refused the input, or the call failed.\n" +
+        "Output: the new target as key/value lines (masked URL); --output json prints it as an object (never the URL, only hasUrl and maskedUrl).\n" +
+        "Example: printf '%s' \"$SLACK_WEBHOOK_URL\" | qca notifications targets add slack 3f2c9a1e-0000-0000-0000-000000000000 --slack-url -";
+
+    private const string UpdateSlackHelp =
+        "Update a Slack target.\n\n" +
+        "Changes only what you pass. Omitting --slack-url keeps the stored URL; --slack-url - reads a new one from standard input (rotation). The URL cannot be cleared: remove the target instead. --enable or --disable switches only this target (--disable wins).\n" +
+        "Needs: settings.edit.\n" +
+        "Exit codes: 0 updated; 1 not signed in, no such subscription or target, the target is not a Slack target, not an incoming-webhook URL, the server refused the input, or the call failed.\n" +
+        "Output: the target as key/value lines (masked URL); --output json prints it as an object.\n" +
+        "Example: printf '%s' \"$NEW_SLACK_WEBHOOK_URL\" | qca notifications targets update slack 3f2c9a1e-0000-0000-0000-000000000000 7b1d0c2e-0000-0000-0000-000000000000 --slack-url -";
 
     private const string UpdateWebhookHelp =
         "Update a webhook target.\n\n" +
@@ -55,7 +71,7 @@ internal static class NotificationTargetCommands
 
     private const string RemoveHelp =
         "Remove a target.\n\n" +
-        "Deletes the target and its pending deliveries; the subscription and its other targets stay. Nothing asks for confirmation; use 'update webhook|email ... --disable' to keep it.\n" +
+        "Deletes the target and its pending deliveries; the subscription and its other targets stay. Nothing asks for confirmation; use 'update webhook|email|slack ... --disable' to keep it.\n" +
         "Needs: settings.edit.\n" +
         "Exit codes: 0 removed; 1 not signed in, no such subscription or target, or the call failed.\n" +
         "Example: qca notifications targets remove 3f2c9a1e-0000-0000-0000-000000000000 7b1d0c2e-0000-0000-0000-000000000000";
@@ -66,12 +82,14 @@ internal static class NotificationTargetCommands
         var add = new Command("add", "Add a target to a subscription: one subcommand per channel");
         add.Subcommands.Add(BuildAddWebhook(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         add.Subcommands.Add(BuildAddEmail(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        add.Subcommands.Add(BuildAddSlack(apiUrlOption, identityUrlOption, tokenOption, outputOption));
 
         var update = new Command("update", "Update a target: one subcommand per channel");
         update.Subcommands.Add(BuildUpdateWebhook(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         update.Subcommands.Add(BuildUpdateEmail(apiUrlOption, identityUrlOption, tokenOption, outputOption));
+        update.Subcommands.Add(BuildUpdateSlack(apiUrlOption, identityUrlOption, tokenOption, outputOption));
 
-        var cmd = new Command("targets", "Manage where a subscription delivers: webhook and email targets");
+        var cmd = new Command("targets", "Manage where a subscription delivers: webhook, email and Slack targets");
         cmd.Subcommands.Add(BuildList(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         cmd.Subcommands.Add(add);
         cmd.Subcommands.Add(update);
@@ -102,7 +120,7 @@ internal static class NotificationTargetCommands
                 if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(subscription.Targets);
                 if (subscription.Targets.Count == 0)
                 {
-                    Console.WriteLine($"No targets. Add one: qca notifications targets add webhook|email {id} ...");
+                    Console.WriteLine($"No targets. Add one: qca notifications targets add webhook|email|slack {id} ...");
                     return 0;
                 }
 
@@ -171,6 +189,99 @@ internal static class NotificationTargetCommands
 
         return cmd;
     }
+
+    private static Option<string?> SlackUrlOption(bool required) =>
+        new("--slack-url")
+        {
+            Description = required
+                ? "The Slack incoming-webhook URL, or '-' to read it from standard input (recommended: keeps it out of shell history). Required"
+                : "A new incoming-webhook URL, or '-' to read it from standard input. Default: keep",
+            Required = required
+        };
+
+    private static Command BuildAddSlack(Option<string?> apiUrlOption, Option<string?> identityUrlOption,
+        Option<string?> tokenOption, Option<string> outputOption)
+    {
+        var idArg = NotificationCommands.IdArgument();
+        var urlOpt = SlackUrlOption(required: true);
+        var disabledFlag = new Option<bool>("--disabled") { Description = "Add the target switched off. Default: off (added enabled)" };
+        var cmd = new Command("slack", AddSlackHelp);
+        cmd.Arguments.Add(idArg);
+        cmd.Options.Add(urlOpt);
+        cmd.Options.Add(disabledFlag);
+
+        cmd.SetAction(async (result, ct) =>
+        {
+            var (url, error) = await ReadSlackUrlAsync(result.GetValue(urlOpt)!, Console.In, ct);
+            if (error is not null)
+            {
+                await Console.Error.WriteLineAsync($"error: {error}");
+                return 1;
+            }
+
+            var request = new SaveSlackTargetRequest { Url = url, IsEnabled = !result.GetValue(disabledFlag) };
+            return await AddAsync(result, new NotificationSubscriptionId(result.GetValue(idArg)), request,
+                apiUrlOption, identityUrlOption, tokenOption, outputOption, ct);
+        });
+
+        return cmd;
+    }
+
+    private static Command BuildUpdateSlack(Option<string?> apiUrlOption, Option<string?> identityUrlOption,
+        Option<string?> tokenOption, Option<string> outputOption)
+    {
+        var idArg = NotificationCommands.IdArgument();
+        var targetArg = TargetIdArgument();
+        var urlOpt = SlackUrlOption(required: false);
+        var (enableFlag, disableFlag) = EnableOptions();
+        var cmd = new Command("slack", UpdateSlackHelp);
+        cmd.Arguments.Add(idArg);
+        cmd.Arguments.Add(targetArg);
+        foreach (var option in new Option[] { urlOpt, enableFlag, disableFlag })
+            cmd.Options.Add(option);
+
+        cmd.SetAction(async (result, ct) =>
+        {
+            string? url = null;
+            if (result.GetValue(urlOpt) is { } given)
+            {
+                (url, var error) = await ReadSlackUrlAsync(given, Console.In, ct);
+                if (error is not null)
+                {
+                    await Console.Error.WriteLineAsync($"error: {error}");
+                    return 1;
+                }
+            }
+
+            return await UpdateAsync(result, idArg, targetArg, NotificationChannelKind.Slack,
+                existing => BuildSlackUpdate((SlackTarget)existing, url, Enabled(result, enableFlag, disableFlag)),
+                apiUrlOption, identityUrlOption, tokenOption, outputOption, ct);
+        });
+
+        return cmd;
+    }
+
+    /// <summary>
+    /// The Slack URL from <c>--slack-url</c>: <c>-</c> reads one line from <paramref name="stdin"/>. Checked here with
+    /// the server's rule and messages, so a mistyped URL fails before sign-in; the error never echoes the URL.
+    /// </summary>
+    internal static async Task<(string? Url, string? Error)> ReadSlackUrlAsync(string value, TextReader stdin, CancellationToken ct)
+    {
+        var url = (value == "-" ? await stdin.ReadLineAsync(ct) : value)?.Trim();
+        if (string.IsNullOrEmpty(url))
+            return (null, SlackWebhookUrl.RefusedMessage);
+        if (SlackWebhookUrl.IsWorkflowTrigger(url))
+            return (null, SlackWebhookUrl.WorkflowTriggerMessage);
+        return SlackWebhookUrl.TryParse(url, out _, out _) ? (url, null) : (null, SlackWebhookUrl.RefusedMessage);
+    }
+
+    /// <summary>The Slack update: a null URL keeps the stored one (it cannot be cleared).</summary>
+    internal static SaveSlackTargetRequest BuildSlackUpdate(SlackTarget existing, string? url, bool? enabled) => new()
+    {
+        Id = existing.Id.Value,
+        Url = url,
+        IsEnabled = enabled ?? existing.IsEnabled
+    };
 
     private static async Task<int> AddAsync(ParseResult result, NotificationSubscriptionId id, SaveNotificationTargetRequest request,
         Option<string?> apiUrlOption, Option<string?> identityUrlOption, Option<string?> tokenOption, Option<string> outputOption,
@@ -339,18 +450,19 @@ internal static class NotificationTargetCommands
         IsEnabled = enabled ?? existing.IsEnabled
     };
 
-    private static void PrintTarget(NotificationTarget t)
+    private static void PrintTarget(NotificationTarget t) => Console.WriteLine(DescribeTarget(t));
+
+    /// <summary>One target line: id, channel, on/off and what it delivers to (the Slack URL only masked).</summary>
+    internal static string DescribeTarget(NotificationTarget t)
     {
         var state = t.IsEnabled ? "on " : "off";
-        switch (t)
+        return t switch
         {
-            case WebhookTarget w:
-                Console.WriteLine($"{t.Id}  webhook  {state}  {CliApi.Trunc(w.Url, 200)}{(w.HasSecret ? "  (signed)" : "")}");
-                break;
-            case EmailTarget e:
-                Console.WriteLine($"{t.Id}  email    {state}  {CliApi.Trunc(string.Join(", ", e.Recipients), 400)}" +
-                                  (e.IncludeCertificateContact ? "  (+ certificate contact)" : ""));
-                break;
-        }
+            WebhookTarget w => $"{t.Id}  webhook  {state}  {CliApi.Trunc(w.Url, 200)}{(w.HasSecret ? "  (signed)" : "")}",
+            EmailTarget e => $"{t.Id}  email    {state}  {CliApi.Trunc(string.Join(", ", e.Recipients), 400)}" +
+                             (e.IncludeCertificateContact ? "  (+ certificate contact)" : ""),
+            SlackTarget s => $"{t.Id}  slack    {state}  {s.MaskedUrl ?? "(no URL)"}",
+            _ => $"{t.Id}  {t.Channel.ToString().ToLowerInvariant()}  {state}"
+        };
     }
 }

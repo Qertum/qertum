@@ -188,6 +188,10 @@ export Acme__BaseUrl="http://${QERTUM_HOST}:${ACME_PORT}"
 # Display only: the URL the Web UI prints in its automation snippets for pipelines.
 export Automation__ApiUrl="${QERTUM_PUBLIC_SCHEME}://${QERTUM_HOST}:${API_PORT}"
 
+# Display only: the customer's tenant name on the dashboard, optionally linked. Unset shows nothing.
+export Tenant__Name="${QERTUM_TENANT_NAME:-}"
+export Tenant__Link="${QERTUM_TENANT_NAME_LINK:-}"
+
 # The enrollment wizard offers ACME, with its client setup examples, only when it
 # knows the directory URL. EST is not in this image, so no EST URL.
 export Enrollment__AcmeDirectoryUrl="http://${QERTUM_HOST}:${ACME_PORT}/acme/directory"

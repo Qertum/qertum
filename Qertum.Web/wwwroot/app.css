@@ -6,6 +6,25 @@
 /* Design tokens and fonts: Qertum.DesignSystem, shared with the IdentityService */
 @import url('_content/Qertum.DesignSystem/tokens.css');
 
+/* --- Bootstrap on the dark surfaces ---
+   Bootstrap's code pink and its outline button colours are tuned for white pages and fall below 4.5:1 (WCAG 2.2 AA)
+   on the navy surfaces; these keep the hue and lift the text. */
+:root {
+    --bs-code-color: #e685b5;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: rgb(var(--primary-light));
+}
+
+.btn-outline-success {
+    --bs-btn-color: rgb(var(--success-light));
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--text-error);
+}
+
 /* --- Base Styles --- */
 html,
 body {
@@ -130,7 +149,7 @@ h1:focus {
 }
 
 .validation-message {
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .blazor-error-boundary {
@@ -400,6 +419,25 @@ main {
     gap: 1rem;
 }
 
+.dashboard-header-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.tenant-name-value {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--text-heading);
+    text-decoration: none;
+}
+
+a.tenant-name-value:hover {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
 .last-updated {
     font-size: 0.8rem;
     color: var(--text-muted);
@@ -559,7 +597,7 @@ main {
 
 .stat-card.purple .stat-card-icon {
     background: var(--accent-purple-glow);
-    color: var(--accent-purple);
+    color: var(--text-muted);
 }
 
 .stat-card.amber .stat-card-icon {
@@ -574,12 +612,12 @@ main {
 
 .stat-card.rose .stat-card-icon {
     background: var(--accent-rose-glow);
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .stat-card.cyan .stat-card-icon {
     background: var(--accent-cyan-glow);
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .stat-card-value {
@@ -596,7 +634,7 @@ main {
 }
 
 .stat-card.purple .stat-card-value {
-    color: var(--accent-purple);
+    color: var(--text-muted);
 }
 
 .stat-card.amber .stat-card-value {
@@ -608,11 +646,11 @@ main {
 }
 
 .stat-card.rose .stat-card-value {
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .stat-card.cyan .stat-card-value {
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .stat-card-description {
@@ -822,7 +860,7 @@ main {
 
 .status-badge.rejected {
     background: rgba(var(--error), 0.12);
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .status-badge.rejected .status-badge-dot {
@@ -861,7 +899,7 @@ main {
 
 .validity-badge.expired {
     background: rgba(var(--error), 0.1);
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .validity-badge.na {
@@ -1195,7 +1233,7 @@ main {
 }
 
 .detail-card-icon.purple {
-    color: var(--accent-purple);
+    color: var(--text-muted);
 }
 
 .detail-card-icon.emerald {
@@ -1207,11 +1245,11 @@ main {
 }
 
 .detail-card-icon.rose {
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .detail-card-icon.cyan {
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 /* --- Detail Fields --- */
@@ -1379,7 +1417,7 @@ main {
 
 .cert-hero-expired .cert-hero-icon {
     background: rgba(var(--error), 0.15);
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .cert-hero-unknown .cert-hero-icon {
@@ -1417,7 +1455,7 @@ main {
 }
 
 .cert-hero-expired .cert-hero-title {
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .cert-hero-subtitle {
@@ -1449,7 +1487,7 @@ main {
 }
 
 .cert-hero-expired .cert-hero-remaining-value {
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .cert-hero-remaining-label {
@@ -1544,7 +1582,7 @@ main {
 }
 
 .pipeline-value.purple {
-    color: var(--accent-purple);
+    color: var(--text-muted);
 }
 
 .pipeline-value.emerald {
@@ -1552,11 +1590,11 @@ main {
 }
 
 .pipeline-value.rose {
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .pipeline-value.cyan {
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .pipeline-label {
@@ -1572,6 +1610,13 @@ main {
     color: var(--text-muted);
     font-size: 0.75rem;
     opacity: 0.4;
+}
+
+.pipeline-note {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--warning);
 }
 
 .pipeline-branch {
@@ -1607,7 +1652,7 @@ main {
 
 .status-badge.revoked {
     background: rgba(var(--info), 0.12);
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .status-badge.revoked .status-badge-dot {
@@ -1616,7 +1661,7 @@ main {
 
 .validity-badge.revoked-badge {
     background: rgba(var(--info), 0.1);
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .validity-segment.revoked {
@@ -1635,15 +1680,15 @@ main {
 
 .cert-hero-revoked .cert-hero-icon {
     background: rgba(var(--info), 0.15);
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .cert-hero-revoked .cert-hero-title {
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 .cert-hero-revoked .cert-hero-remaining-value {
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
 /* --- Revoked Progress Fill --- */
@@ -1680,13 +1725,13 @@ main {
    =================================================================== */
 
 .cert-row-icon-revoked {
-    color: var(--accent-cyan);
+    color: var(--text-muted);
     margin-right: 0.4rem;
     opacity: 0.7;
 }
 
 .cert-row-icon-expired {
-    color: var(--accent-rose);
+    color: var(--text-error);
     margin-right: 0.4rem;
     opacity: 0.7;
 }
@@ -1702,7 +1747,7 @@ main {
     padding: 0.45rem 1rem;
     border: 1px solid rgba(var(--error), 0.3);
     border-radius: 8px;
-    color: var(--accent-rose);
+    color: var(--text-error);
     font-size: 0.8rem;
     font-weight: 500;
     text-decoration: none;
@@ -1961,10 +2006,10 @@ main {
 }
 
 .form-section-icon.blue { color: var(--accent-blue); }
-.form-section-icon.purple { color: var(--accent-purple); }
+.form-section-icon.purple { color: var(--text-muted); }
 .form-section-icon.emerald { color: var(--accent-emerald); }
 .form-section-icon.amber { color: var(--accent-amber); }
-.form-section-icon.cyan { color: var(--accent-cyan); }
+.form-section-icon.cyan { color: var(--text-muted); }
 
 .form-section-body {
     display: flex;
@@ -2105,11 +2150,11 @@ main {
 /* chip colour variants (active state adds stronger background) */
 .audit-chip-created  { --chip-color: var(--accent-blue);    --chip-glow: var(--accent-blue-glow); }
 .audit-chip-approved { --chip-color: var(--accent-emerald); --chip-glow: var(--accent-emerald-glow); }
-.audit-chip-rejected { --chip-color: var(--accent-rose);    --chip-glow: var(--accent-rose-glow); }
+.audit-chip-rejected { --chip-color: var(--text-error);    --chip-glow: var(--accent-rose-glow); }
 .audit-chip-issued   { --chip-color: var(--accent-emerald); --chip-glow: var(--accent-emerald-glow); }
 .audit-chip-revoked  { --chip-color: var(--accent-amber);   --chip-glow: var(--accent-amber-glow); }
-.audit-chip-renewed  { --chip-color: var(--accent-purple);  --chip-glow: var(--accent-purple-glow); }
-.audit-chip-settings { --chip-color: var(--accent-cyan);    --chip-glow: var(--accent-cyan-glow); }
+.audit-chip-renewed  { --chip-color: var(--text-muted);  --chip-glow: var(--accent-purple-glow); }
+.audit-chip-settings { --chip-color: var(--text-muted);    --chip-glow: var(--accent-cyan-glow); }
 
 .audit-chip-created, .audit-chip-approved, .audit-chip-rejected,
 .audit-chip-issued, .audit-chip-revoked, .audit-chip-renewed, .audit-chip-settings {
@@ -2385,7 +2430,7 @@ main {
 
 .attention-critical .attention-chip {
     background: rgba(var(--error), 0.15);
-    color: rgb(var(--error));
+    color: var(--text-error);
 }
 
 .attention-title { font-weight: 500; overflow-wrap: anywhere; }
@@ -2429,7 +2474,7 @@ main {
 
 .option-card-icon {
     font-size: 1.5rem;
-    color: var(--accent-purple);
+    color: var(--text-muted);
     flex-shrink: 0;
     width: 2rem;
     text-align: center;
@@ -2705,7 +2750,7 @@ main {
 .issuer-badge-status-archived,
 .issuer-badge-status-destroyed {
     background: rgba(var(--error), 0.12);
-    color: rgb(var(--error));
+    color: var(--text-error);
 }
 
 .issuer-badge-custody-online {
@@ -2754,7 +2799,7 @@ main {
 
 .confirm-dialog-title-danger {
     margin-bottom: 8px;
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 .confirm-dialog-body > p,
@@ -2763,7 +2808,7 @@ main {
 }
 
 .confirm-dialog-emphasis { color: var(--text-heading); }
-.confirm-dialog-code { color: var(--accent-cyan); }
+.confirm-dialog-code { color: var(--text-muted); }
 
 .confirm-dialog-actions {
     display: flex;
@@ -2776,7 +2821,7 @@ main {
 .btn-danger-soft {
     background: var(--accent-rose-glow);
     border: 1px solid var(--accent-rose);
-    color: var(--accent-rose);
+    color: var(--text-error);
     border-radius: 8px;
     padding: 6px 16px;
 }
@@ -2859,7 +2904,7 @@ main {
 /* --- Flag and tag badges (lifecycle states keep .status-badge) --- */
 .badge-success { background: var(--accent-emerald-glow); color: var(--accent-emerald); }
 .badge-warning { background: var(--accent-amber-glow); color: var(--accent-amber); }
-.badge-danger  { background: var(--accent-rose-glow);   color: var(--accent-rose); }
+.badge-danger  { background: var(--accent-rose-glow);   color: var(--text-error); }
 .badge-neutral { background: var(--bg-glass-strong);    color: var(--text-secondary); }
 
 /* Table cell text: a record's name and a muted detail line. */
@@ -2898,11 +2943,11 @@ main {
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 0.8rem;
-    color: var(--accent-cyan);
+    color: var(--text-muted);
 }
 
-.badge-info   { background: var(--accent-cyan-glow);   color: var(--accent-cyan); }
-.badge-accent { background: var(--accent-purple-glow); color: var(--accent-purple); }
+.badge-info   { background: var(--accent-cyan-glow);   color: var(--text-muted); }
+.badge-accent { background: var(--accent-purple-glow); color: var(--text-muted); }
 
 /* A short bar of controls above a list, in a card. */
 .form-card-toolbar {
@@ -3009,10 +3054,10 @@ main {
 }
 
 .summary-value { color: var(--text-heading); font-weight: 600; }
-.code-cyan { color: var(--accent-cyan); font-size: 0.82rem; }
+.code-cyan { color: var(--text-muted); font-size: 0.82rem; }
 
 /* --- Detail pages --- */
-.detail-value-danger { color: var(--accent-rose); }
+.detail-value-danger { color: var(--text-error); }
 .detail-label-spaced { margin-bottom: 0.4rem; }
 .detail-value-tight { margin-bottom: 0.2rem; }
 .break-all { word-break: break-all; }
@@ -3021,7 +3066,7 @@ main {
 .note-text { font-size: 0.85rem; margin: 0; }
 .note-text-block { font-size: 0.85rem; margin-bottom: 0.5rem; }
 .form-label-muted { color: var(--text-muted); }
-.icon-purple { color: var(--accent-purple); }
+.icon-purple { color: var(--text-muted); }
 
 /* PEM and extension text on the certificate detail page. */
 .pem-box {
@@ -3045,7 +3090,7 @@ main {
 .btn-danger-soft:disabled {
     background: var(--accent-rose-glow);
     border-color: var(--accent-rose);
-    color: var(--accent-rose);
+    color: var(--text-error);
 }
 
 /* Row buttons use btn-sm; the dialog's confirm button keeps the larger padding above. */

@@ -29,6 +29,8 @@ and the queue consumer. Configure the TLS proxy below, browse to `https://<QERTU
 | `QERTUM_DATA` | no | Existing absolute host path with `docker-compose.bind.yml`; otherwise keep the default named volume `qertum-data`. See below. |
 | `QERTUM_SCHEME` | no | `http` (default) or `https` for web, identity and API when a proxy terminates TLS for them. `https` also has those three take the client's scheme and address from the proxy's `X-Forwarded-Proto`/`X-Forwarded-For`, so their ports must be reachable by the proxy only. Never for ACME or EST, which never trust those headers. With `http` the web, identity and API containers log a warning at every start, and the API and web UI log one again on startup: sign-in, tokens and the admin password are then unencrypted. |
 | `QERTUM_TRUSTED_PROXIES` | with `QERTUM_SCHEME=https` | The TLS proxy's IP addresses or CIDR networks, comma-separated (for example the compose network's subnet). Web, identity and API take `X-Forwarded-Proto`/`X-Forwarded-For` from these addresses only; with `QERTUM_SCHEME=https` and no value those three containers exit 64 |
+| `QERTUM_TENANT_NAME` | no | Tenant name shown at the top right of the dashboard (at most 100 characters, no control characters). Unset or empty shows nothing extra. |
+| `QERTUM_TENANT_NAME_LINK` | no | Absolute `http`/`https` URL (at most 500 characters) the tenant name links to, in a new tab. Ignored without `QERTUM_TENANT_NAME`. A bad value stops the web service at start. |
 | `WEB_PORT`, `IDENTITY_PORT`, `API_PORT`, `ACME_PORT`, `EST_PORT` | no | Advertised and published ports (defaults 8080–8084). Containers always listen on 8080–8084 inside |
 | `ACME_SCHEME` | no | `http` (default) or `https`, the scheme ACME advertises. `https` only when the acme container terminates TLS itself (see below) |
 | `QERTUM_BIND_ADDRESS` | no | Browser/API host binding; default `127.0.0.1`. Use a TLS proxy for remote access. |
@@ -117,6 +119,22 @@ trusted network. To have it serve TLS itself, add a compose override for `acmese
 `Kestrel__Certificates__Default__KeyPath`, and mounts the PEM files, and set `ACME_SCHEME=https` so the
 directory, the order links and the enrollment wizard advertise `https`.
 
+## Endpoint probe (outbound TLS)
+
+Off by default. When an administrator switches it on (Settings, Probing, or `qca probe settings set`), the queue
+consumer makes outbound TLS connections to the names in issued server certificates, on the configured ports (443 by
+default) and only to addresses inside the listed networks, to see which certificate each endpoint actually serves.
+Allow those connections from the `queueconsumer` container in your firewall. While probing is off, nothing goes out. Pacing:
+`DeploymentTracking__Probe__*` (Configuration Reference).
+
+## IP geolocation data
+
+The image carries the DB-IP Lite city database (about 125 MB, CC BY 4.0, "IP Geolocation by DB-IP"), downloaded and
+checked against a pinned SHA-256 when the image is built. The API uses it to place public addresses in deployment
+observations that no site holds; private addresses are never looked up, and no lookup leaves the container. Each
+release carries the month current when it was built (`qca geolocation show`). To turn it off, set
+`Geolocation__DatabasePath` to an empty value on the API.
+
 ## Email notifications (SMTP)
 
 Email notifications stay off until an SMTP server is configured. Set the same
@@ -126,6 +144,16 @@ targets may be saved) and `queueconsumer` (which sends), and optionally `Notific
 `queueconsumer` for links back to the web UI. Keep the password in an env file outside version control.
 `Security=None` sends mail and credentials in clear text and is logged as a warning. Defaults are in the
 wiki's Configuration Reference and the single-container README.
+
+## Metrics (Prometheus)
+
+Set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (for example `http://prometheus:9090/api/v1/otlp/v1/metrics`) in
+`.env`, and `OTEL_EXPORTER_OTLP_METRICS_HEADERS` for a receiver behind basic auth; the shared
+`x-qertum-service` environment block passes both to every container, empty (off) by default. Leave
+`OTEL_SERVICE_NAME` unset so each container reports its own name. Qertum pushes; nothing listens for a
+scrape. Prometheus 3.x needs `--web.enable-otlp-receiver` and a place on the `qertum` network. Setup,
+securing the receiver, metric names and alert rules:
+[Prometheus Metrics](https://github.com/Qertum/qertum/wiki/Prometheus-Metrics).
 
 ## TPM key custody
 

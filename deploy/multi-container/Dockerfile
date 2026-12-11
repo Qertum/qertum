@@ -4,7 +4,7 @@
 # Used by deploy/multi-container/docker-compose.yml: one container per service. The
 # single-container image (deploy/single-container) stays for homelab setups.
 
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 ARG VERSION=dev
 ARG SOURCE_REVISION=
@@ -21,7 +21,19 @@ RUN if [ "$VERSION" = dev ]; then set --; else test -n "$SOURCE_REVISION" && set
     dotnet publish Qertum.QueueConsumer/Qertum.QueueConsumer.csproj   -c Release -o /app/queueconsumer "$@" && \
     dotnet publish Qertum.RestoreCheck/Qertum.RestoreCheck.csproj     -c Release -o /app/restorecheck "$@"
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS runtime
+# ---------------------------------------------------------------------------
+# IP geolocation data (DB-IP Lite city, CC BY 4.0): downloaded on every build and checked against this pin, so no
+# address is ever sent to an online lookup service. DB-IP serves only recent months, so an old pin stops building:
+# the pin (URL and SHA-256) moves to a newer month in both Dockerfiles together.
+# ---------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS geoip
+ARG GEOIP_URL=https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz
+ARG GEOIP_SHA256=9d04994aff5295a26485012de9ef78510b62d2855f23b770f6934235afc12ae4
+RUN curl -fsSL --retry 3 "$GEOIP_URL" -o /tmp/geoip.mmdb.gz \
+    && echo "$GEOIP_SHA256  /tmp/geoip.mmdb.gz" | sha256sum -c - \
+    && mkdir -p /geoip && gunzip -c /tmp/geoip.mmdb.gz > /geoip/dbip-city-lite.mmdb
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 
 # tpm2-tools: LocalTpm key custody. Valkey (the cache) is its own container, not part of this image.
 # The resolute base ships /usr/bin/pebble (a Go service manager) that nothing here runs; it only adds
@@ -35,6 +47,9 @@ RUN apt-get update \
     && rm -f /usr/bin/pebble
 
 COPY --from=build /app /app
+# Read memory-mapped by the API only; Geolocation__DatabasePath empty or the file missing turns geolocation off.
+COPY --from=geoip /geoip/dbip-city-lite.mmdb /usr/share/qertum/geoip/dbip-city-lite.mmdb
+ENV Geolocation__DatabasePath=/usr/share/qertum/geoip/dbip-city-lite.mmdb
 COPY LICENSE THIRD-PARTY-NOTICES.txt /usr/share/doc/qertum/
 COPY deploy/multi-container/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY deploy/multi-container/healthcheck.sh /usr/local/bin/healthcheck.sh

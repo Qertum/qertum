@@ -9,4 +9,6 @@ until bash -c 'exec 3<>/dev/tcp/127.0.0.1/8082' 2>/dev/null; do sleep 0.5; done
 # ACME is never behind a proxy: it does not trust X-Forwarded-* even when the other services do.
 unset ASPNETCORE_FORWARDEDHEADERS_ENABLED
 export ASPNETCORE_URLS="http://0.0.0.0:8083"
+# One environment feeds every process here: each sets its own OpenTelemetry name, or Prometheus would merge them.
+export OTEL_SERVICE_NAME="acmeservice"
 exec dotnet /app/acmeservice/Qertum.AcmeService.dll

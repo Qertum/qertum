@@ -19,7 +19,8 @@ internal static class SettingsPageHarness
     public static BunitContext NewContext(
         string caStatusJson = """{"isInitialized":true,"algorithm":"RSA"}""", bool admin = false, string pqcStage = "Off",
         bool requireIndependentCaApproval = true, bool recoveryStatusFails = false, bool requireTwoPersonApproval = false,
-        string issuerStrength = "Warn", string revokedIssuer = "HardStop")
+        string issuerStrength = "Warn", string revokedIssuer = "HardStop", bool checkForUpdates = false,
+        bool recordEstPeerAddresses = true, string probeJson = "")
     {
         var context = new BunitContext();
         context.Services.AddSingleton(TimeProvider.System);
@@ -30,11 +31,11 @@ internal static class SettingsPageHarness
         var log = new RequestLog();
         context.Services.AddSingleton(log);
         context.Services.AddSingleton(_ => new CertificateRequestsApiClient(
-            new HttpClient(new SettingsStub(caStatusJson, pqcStage, requireIndependentCaApproval, recoveryStatusFails, requireTwoPersonApproval, issuerStrength, revokedIssuer, log)) { BaseAddress = new Uri("http://api.test/") }));
+            new HttpClient(new SettingsStub(caStatusJson, pqcStage, requireIndependentCaApproval, recoveryStatusFails, requireTwoPersonApproval, issuerStrength, revokedIssuer, checkForUpdates, recordEstPeerAddresses, probeJson, log)) { BaseAddress = new Uri("http://api.test/") }));
         return context;
     }
 
-    private sealed class SettingsStub(string caStatusJson, string pqcStage, bool requireIndependentCaApproval, bool recoveryStatusFails, bool requireTwoPersonApproval, string issuerStrength, string revokedIssuer, RequestLog log) : HttpMessageHandler
+    private sealed class SettingsStub(string caStatusJson, string pqcStage, bool requireIndependentCaApproval, bool recoveryStatusFails, bool requireTwoPersonApproval, string issuerStrength, string revokedIssuer, bool checkForUpdates, bool recordEstPeerAddresses, string probeJson, RequestLog log) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -52,7 +53,10 @@ internal static class SettingsPageHarness
                     System.Text.Json.JsonDocument.Parse(body ?? "{}").RootElement.GetProperty("mode").GetString())}}}""",
                 "/v1/settings/ca-approval" => $$"""{"id":1,"organizationName":"Test Org","pqcStage":"{{pqcStage}}","requireIndependentCaApproval":{{(System.Text.Json.JsonDocument.Parse(body ?? "{}").RootElement.GetProperty("requireIndependentApproval").GetBoolean() ? "true" : "false")}}}""",
                 "/v1/settings/two-person-approval" => $$"""{"id":1,"organizationName":"Test Org","pqcStage":"{{pqcStage}}","requireIndependentCaApproval":true,"requireTwoPersonApproval":{{(System.Text.Json.JsonDocument.Parse(body ?? "{}").RootElement.GetProperty("enabled").GetBoolean() ? "true" : "false")}}}""",
-                "/v1/settings" => $$"""{"id":1,"organizationName":"Test Org","pqcStage":"{{pqcStage}}","requireIndependentCaApproval":{{(requireIndependentCaApproval ? "true" : "false")}},"requireTwoPersonApproval":{{(requireTwoPersonApproval ? "true" : "false")}},"issuerStrengthMode":"{{issuerStrength}}","revokedIssuerMode":"{{revokedIssuer}}"}""",
+                "/v1/settings/update-check" => $$"""{"id":1,"organizationName":"Test Org","pqcStage":"{{pqcStage}}","requireIndependentCaApproval":true,"checkForUpdates":{{(System.Text.Json.JsonDocument.Parse(body ?? "{}").RootElement.GetProperty("enabled").GetBoolean() ? "true" : "false")}}}""",
+                "/v1/settings/probe" => body ?? "{}",
+                "/v1/settings/est-peer-recording" => $$"""{"id":1,"organizationName":"Test Org","pqcStage":"{{pqcStage}}","requireIndependentCaApproval":true,"recordEstPeerAddresses":{{(System.Text.Json.JsonDocument.Parse(body ?? "{}").RootElement.GetProperty("enabled").GetBoolean() ? "true" : "false")}}}""",
+                "/v1/settings" => $$"""{"id":1,"organizationName":"Test Org","pqcStage":"{{pqcStage}}","requireIndependentCaApproval":{{(requireIndependentCaApproval ? "true" : "false")}},"requireTwoPersonApproval":{{(requireTwoPersonApproval ? "true" : "false")}},"checkForUpdates":{{(checkForUpdates ? "true" : "false")}},"recordEstPeerAddresses":{{(recordEstPeerAddresses ? "true" : "false")}},"issuerStrengthMode":"{{issuerStrength}}","revokedIssuerMode":"{{revokedIssuer}}"{{(probeJson.Length > 0 ? "," + probeJson : "")}}}""",
                 "/v1/ca/status" => caStatusJson,
                 "/v1/recovery-status" => """{"generatedAtUtc":"2026-10-06T12:00:00Z","backup":{"state":"NotReported"},"restore":{"state":"NotReported"}}""",
                 "/v1/secret-storage/status" => """{"currentProvider":"Local","tpmAvailable":false}""",

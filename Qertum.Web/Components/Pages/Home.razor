@@ -3,6 +3,7 @@
 @inject CertificateRequestsApiClient CertificateRequestsApiClient
 @inject NavigationManager NavigationManager
 @inject TimeProvider Clock
+@inject Microsoft.Extensions.Options.IOptions<TenantOptions> Tenant
 @using Qertum.Web.Components.Dashboard
 
 <PageTitle>Dashboard — Qertum</PageTitle>
@@ -10,11 +11,19 @@
 <PageHeader>
     <Heading>Certificate <em>Dashboard</em></Heading>
     <Subtitle>Full lifecycle overview — from request to certificate validity.</Subtitle>
-    <Actions>        @if (summary is not null)
+    <Actions>
+        @* No wrapper without content: an empty flex item would wrap and add a gap on narrow screens. *@
+        @if (Tenant.Value.DisplayName is not null || summary is not null)
         {
-            <div class="last-updated">
-                <span class="pulse-dot"></span>
-                Last updated @lastUpdated.ToLocalTime().ToString("HH:mm:ss")
+            <div class="dashboard-header-meta">
+                <TenantName />
+                @if (summary is not null)
+                {
+                    <div class="last-updated">
+                        <span class="pulse-dot"></span>
+                        Last updated @lastUpdated.ToLocalTime().ToString("HH:mm:ss")
+                    </div>
+                }
             </div>
         }
     </Actions>
@@ -55,6 +64,19 @@ else
         <div class="pipeline-step" @onclick="GoToCertificates">
             <div class="pipeline-value emerald">@summary.IssuedCount</div>
             <div class="pipeline-label">Issued</div>
+        </div>
+        <div class="pipeline-arrow"><span class="bi bi-chevron-right"></span></div>
+        @* A subset of the live issued certificates: seen served by a probe or reported by an installation agent. *@
+        <div class="pipeline-step" @onclick="GoToMap" data-test="pipeline-deployed"
+             title="Issued, unexpired certificates a probe saw served or an installation agent reported">
+            <div class="pipeline-value cyan">@summary.DeployedCount</div>
+            <div class="pipeline-label">Deployed</div>
+            @if (summary.UnconfirmedRenewalDeploymentCount > 0)
+            {
+                <a class="pipeline-note" href="notices" data-test="unconfirmed-renewals" @onclick:stopPropagation="true">
+                    @summary.UnconfirmedRenewalDeploymentCount @(summary.UnconfirmedRenewalDeploymentCount == 1 ? "renewal" : "renewals") not yet seen deployed
+                </a>
+            }
         </div>
         <div class="pipeline-branch">
             <div class="pipeline-step" @onclick="GoToDenied">
@@ -239,6 +261,7 @@ else
     private void GoToRequests() => NavigationManager.NavigateTo("certificate-requests");
     private void GoToCertificates() => NavigationManager.NavigateTo("certificates");
     private void GoToDenied() => NavigationManager.NavigateTo("denied");
+    private void GoToMap() => NavigationManager.NavigateTo("map");
     private void GoToExpired() => NavigationManager.NavigateTo("expired");
     private void GoToRevoked() => NavigationManager.NavigateTo("revoked");
 

@@ -9,7 +9,7 @@
 
 <PageHeader>
     <Heading>Notifi<em>cations</em></Heading>
-    <Subtitle>Deliver certificate, settings, template, policy, issuer, approval and key-access events to webhooks and email.</Subtitle>
+    <Subtitle>Deliver certificate, settings, template, policy, issuer, approval and key-access events to webhooks, email and Slack.</Subtitle>
     <Actions>
         <button class="btn btn-primary" data-test="new-subscription" @onclick="OpenCreate">
             <span class="bi bi-plus-lg me-1"></span> New subscription
@@ -42,7 +42,7 @@
         }
         else if (subscriptions.Count == 0)
         {
-            <EmptyState Icon="bi-bell" Title="No subscriptions" Message="A subscription picks an event family and delivers it to webhooks, email or both.">
+            <EmptyState Icon="bi-bell" Title="No subscriptions" Message="A subscription picks an event family and delivers it to webhooks, email, Slack or any mix.">
                 <button class="btn btn-primary mt-3" @onclick="OpenCreate">
                     <span class="bi bi-plus-lg me-1"></span> New subscription
                 </button>
@@ -147,6 +147,17 @@
 
         <NotificationDeliveryHistory Channel="NotificationChannelKind.Email" SubscriptionNames="SubscriptionNames" />
     }
+
+    @if (activeTab == "slack")
+    {
+        <NotificationDeliveryHistory Channel="NotificationChannelKind.Slack" SubscriptionNames="SubscriptionNames" />
+        <div class="form-help mt-3" data-test="slack-help">
+            Slack targets post to a channel through an incoming webhook
+            (<code>https://hooks.slack.com/services/…</code>, created in a Slack app under "Incoming Webhooks").
+            The URL is a credential: it is stored encrypted and shown masked. Under the "Listed public" destination policy an
+            administrator adds a rule for <code>https://hooks.slack.com</code> on the Webhook tab.
+        </div>
+    }
 </div>
 
 @if (showForm)
@@ -206,8 +217,8 @@
             <div class="form-card notification-target mb-3" data-test="target-@target.Channel.ToString().ToLowerInvariant()">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <strong>
-                        <span class="bi @(target.Channel == NotificationChannelKind.Email ? "bi-envelope" : "bi-broadcast") me-1" aria-hidden="true"></span>
-                        @(target.Channel == NotificationChannelKind.Email ? "Email" : "Webhook")
+                        <span class="bi @ChannelIcon(target.Channel) me-1" aria-hidden="true"></span>
+                        @ChannelLabel(target.Channel)
                     </strong>
                     <div class="d-flex align-items-center gap-3">
                         <div class="form-check form-switch mb-0">
@@ -231,6 +242,18 @@
                            placeholder="@(target.HasSecret ? "•••••••• (leave blank to keep, type to replace)" : "Optional HMAC-SHA256 signing secret")"
                            @bind="target.Secret" />
                 }
+                else if (target.Channel == NotificationChannelKind.Slack)
+                {
+                    @if (!string.IsNullOrEmpty(target.MaskedUrl))
+                    {
+                        <div class="form-help mb-2" data-test="slack-masked-url"><code>@target.MaskedUrl</code></div>
+                    }
+                    <input type="password" autocomplete="off" class="form-control form-control-glass" maxlength="500"
+                           aria-label="Slack incoming-webhook URL" data-test="slack-url"
+                           placeholder="@(target.HasUrl ? "Leave empty to keep the stored URL, paste a new one to replace it" : "https://hooks.slack.com/services/…")"
+                           @bind="target.Url" />
+                    <div class="form-help mt-1">A Slack incoming-webhook URL; Workflow Builder webhooks are not supported.</div>
+                }
                 else
                 {
                     <textarea class="form-control form-control-glass" rows="3" aria-label="Email recipients, one per line"
@@ -250,6 +273,9 @@
         <div class="d-flex gap-2 mb-2">
             <button type="button" class="btn-outline-detail" data-test="add-webhook" @onclick="() => AddTarget(NotificationChannelKind.Webhook)">
                 <span class="bi bi-plus-lg me-1"></span> Add webhook
+            </button>
+            <button type="button" class="btn-outline-detail" data-test="add-slack" @onclick="() => AddTarget(NotificationChannelKind.Slack)">
+                <span class="bi bi-slack me-1"></span> Add Slack
             </button>
             @if (EmailStatus is { Available: true })
             {
@@ -277,7 +303,8 @@
     [
         ("subscriptions", "Subscriptions", "bi-bell"),
         ("webhook", "Webhook", "bi-broadcast"),
-        ("email", "Email", "bi-envelope")
+        ("email", "Email", "bi-envelope"),
+        ("slack", "Slack", "bi-slack")
     ];
 
     private static readonly WebhookEventFamily[] Families = Enum.GetValues<WebhookEventFamily>();
@@ -316,7 +343,23 @@
         public bool HasSecret { get; init; }
         public string Recipients { get; set; } = string.Empty;
         public bool IncludeContact { get; set; }
+        public bool HasUrl { get; init; }
+        public string? MaskedUrl { get; init; }
     }
+
+    private static string ChannelIcon(NotificationChannelKind channel) => channel switch
+    {
+        NotificationChannelKind.Email => "bi-envelope",
+        NotificationChannelKind.Slack => "bi-slack",
+        _ => "bi-broadcast"
+    };
+
+    private static string ChannelLabel(NotificationChannelKind channel) => channel switch
+    {
+        NotificationChannelKind.Email => "Email",
+        NotificationChannelKind.Slack => "Slack",
+        _ => "Webhook"
+    };
 
     private NotificationChannelStatus? EmailStatus => channels.FirstOrDefault(c => c.Kind == NotificationChannelKind.Email);
 
@@ -378,6 +421,7 @@
         formTargets = s.Targets.Select(t => t switch
         {
             WebhookTarget w => new TargetForm { Id = w.Id.Value, Channel = NotificationChannelKind.Webhook, IsEnabled = w.IsEnabled, Url = w.Url, HasSecret = w.HasSecret },
+            SlackTarget k => new TargetForm { Id = k.Id.Value, Channel = NotificationChannelKind.Slack, IsEnabled = k.IsEnabled, HasUrl = k.HasUrl, MaskedUrl = k.MaskedUrl },
             EmailTarget e => new TargetForm { Id = e.Id.Value, Channel = NotificationChannelKind.Email, IsEnabled = e.IsEnabled, Recipients = string.Join("\n", e.Recipients), IncludeContact = e.IncludeCertificateContact },
             _ => new TargetForm { Id = t.Id.Value, Channel = t.Channel, IsEnabled = t.IsEnabled }
         }).ToList();
@@ -412,7 +456,7 @@
     {
         formError = null;
         if (string.IsNullOrWhiteSpace(formName)) { formError = "Name is required."; return; }
-        if (formTargets.Count == 0) { formError = "Add at least one webhook or email target."; return; }
+        if (formTargets.Count == 0) { formError = "Add at least one webhook, email or Slack target."; return; }
 
         var request = new SaveNotificationSubscriptionRequest
         {
@@ -421,14 +465,21 @@
             // An empty selection is the whole family, not an error.
             EventsJson = JsonSerializer.Serialize(formEvents.OrderBy(e => e, StringComparer.Ordinal).ToArray()),
             IsEnabled = formEnabled,
-            Targets = formTargets.Select(t => t.Channel == NotificationChannelKind.Email
-                ? (SaveNotificationTargetRequest)new SaveEmailTargetRequest
+            Targets = formTargets.Select(t => t.Channel switch
                 {
-                    Id = t.Id, IsEnabled = t.IsEnabled, IncludeCertificateContact = t.IncludeContact,
-                    Recipients = [.. t.Recipients.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
-                }
-                // An empty secret field on an existing webhook keeps the stored one (null), never clears it.
-                : new SaveWebhookTargetRequest { Id = t.Id, IsEnabled = t.IsEnabled, Url = t.Url.Trim(), Secret = string.IsNullOrEmpty(t.Secret) ? null : t.Secret })
+                    NotificationChannelKind.Email => (SaveNotificationTargetRequest)new SaveEmailTargetRequest
+                    {
+                        Id = t.Id, IsEnabled = t.IsEnabled, IncludeCertificateContact = t.IncludeContact,
+                        Recipients = [.. t.Recipients.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
+                    },
+                    // An empty URL field on an existing Slack target keeps the stored one (null), never clears it.
+                    NotificationChannelKind.Slack => new SaveSlackTargetRequest
+                    {
+                        Id = t.Id, IsEnabled = t.IsEnabled, Url = string.IsNullOrWhiteSpace(t.Url) ? null : t.Url.Trim()
+                    },
+                    // An empty secret field on an existing webhook keeps the stored one (null), never clears it.
+                    _ => new SaveWebhookTargetRequest { Id = t.Id, IsEnabled = t.IsEnabled, Url = t.Url.Trim(), Secret = string.IsNullOrEmpty(t.Secret) ? null : t.Secret }
+                })
                 .ToList()
         };
 
@@ -508,6 +559,7 @@
     private static string DescribeTarget(NotificationTarget t) => t switch
     {
         WebhookTarget w => Uri.TryCreate(w.Url, UriKind.Absolute, out var u) ? u.Host : "webhook",
+        SlackTarget => "Slack",
         EmailTarget e => $"{e.Recipients.Count} recipient{(e.Recipients.Count == 1 ? "" : "s")}",
         _ => t.Channel.ToString()
     };

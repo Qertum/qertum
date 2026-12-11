@@ -29,6 +29,17 @@ file sealed class AcmeAlwaysSucceedVerifier : IAcmeChallengeVerifier
         => Task.FromResult(AcmeVerificationResult.Valid);
 }
 
+file sealed class AcmeAddressVerifier : IAcmeChallengeVerifier
+{
+    public Task<AcmeVerificationResult> VerifyHttp01Async(
+        string domain, string token, string accountKeyThumbprint, CancellationToken ct = default)
+        => Task.FromResult(AcmeVerificationResult.ValidFrom(System.Net.IPAddress.Parse("192.0.2.10")));
+
+    public Task<AcmeVerificationResult> VerifyDns01Async(
+        string baseDomain, string token, string accountKeyThumbprint, CancellationToken ct = default)
+        => Task.FromResult(AcmeVerificationResult.Valid);
+}
+
 file sealed class AcmeAlwaysFailVerifier : IAcmeChallengeVerifier
 {
     public Task<AcmeVerificationResult> VerifyHttp01Async(
@@ -470,6 +481,90 @@ public sealed class AcmeProtocolTests
         Assert.Equal(1, recorder.Sum("ca.acme.orders", ("outcome", "created")));
         Assert.Equal(1, recorder.Sum("ca.acme.challenges", ("outcome", "valid")));
         Assert.Equal(1, recorder.Sum("ca.acme.orders", ("outcome", "valid")));
+    }
+
+    [Theory]
+    [InlineData("http-01", 2)]
+    [InlineData("dns-01", 0)]
+    public async Task Finalize_RecordsOneObservationPerHttp01Name(string challengeType, int expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = CreateFactory(new AcmeAddressVerifier());
+        using var client = new AcmeTestClient(factory.CreateClient());
+
+        var accountResp = await client.PostAsync("/acme/new-account", new { termsOfServiceAgreed = true }, ct);
+        client.AccountUrl = accountResp.Headers.Location!.ToString();
+        var orderResp = await client.PostAsync("/acme/new-order", new
+        {
+            identifiers = new[] { new { type = "dns", value = "a.observed.local" }, new { type = "dns", value = "b.observed.local" } }
+        }, ct);
+        var orderUrl = orderResp.Headers.Location!.ToString();
+        var orderJson = await orderResp.Content.ReadFromJsonAsync<JsonElement>(ct);
+        foreach (var authzUrl in orderJson.GetProperty("authorizations").EnumerateArray().Select(a => a.GetString()!))
+        {
+            var authz = await (await client.PostAsGetAsync(authzUrl, ct)).Content.ReadFromJsonAsync<JsonElement>(ct);
+            var challenge = authz.GetProperty("challenges").EnumerateArray().Single(c => c.GetProperty("type").GetString() == challengeType);
+            await client.PostAsync(challenge.GetProperty("url").GetString()!, new { }, ct);
+        }
+        await PollOrderAsync(client, orderUrl, "ready", ct);
+
+        using var csrKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var csr = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=a.observed.local", csrKey, HashAlgorithmName.SHA256);
+        var finalize = await client.PostAsync(orderJson.GetProperty("finalize").GetString()!,
+            new { csr = JwkConverter.Base64UrlEncode(csr.CreateSigningRequest()) }, ct);
+        Assert.Equal(HttpStatusCode.OK, finalize.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
+        var request = await db.CertificateRequests.SingleAsync(ct);
+        var rows = await db.DeploymentObservations.AsNoTracking().ToListAsync(ct);
+        Assert.Equal(expected, rows.Count);
+        var validated = await db.AcmeChallenges.AsNoTracking().Where(c => c.Status == "valid").ToListAsync(ct);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(request.Id, row.CertificateRequestId);
+            Assert.Equal(DeploymentObservationSource.AcmeValidation, row.Source);
+            Assert.Equal("192.0.2.10", row.Address);
+            Assert.Contains(validated, c => c.ValidatedAtUtc == row.FirstSeenUtc && row.FirstSeenUtc == row.LastSeenUtc);
+        });
+        Assert.Equal(expected == 0 ? [] : new[] { "a.observed.local", "b.observed.local" },
+            rows.Select(r => r.Identifier).Order());
+    }
+
+    [Fact]
+    public async Task Finalize_ADuplicateIdentifier_RecordsOneObservation_AndStillFinalizes()
+    {
+        // Nothing refuses a name twice in one order: two authorizations, two valid challenges, same address and name.
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = CreateFactory(new AcmeAddressVerifier());
+        using var client = new AcmeTestClient(factory.CreateClient());
+
+        var accountResp = await client.PostAsync("/acme/new-account", new { termsOfServiceAgreed = true }, ct);
+        client.AccountUrl = accountResp.Headers.Location!.ToString();
+        var orderResp = await client.PostAsync("/acme/new-order", new
+        {
+            identifiers = new[] { new { type = "dns", value = "dup.observed.local" }, new { type = "dns", value = "dup.observed.local" } }
+        }, ct);
+        var orderUrl = orderResp.Headers.Location!.ToString();
+        var orderJson = await orderResp.Content.ReadFromJsonAsync<JsonElement>(ct);
+        foreach (var authzUrl in orderJson.GetProperty("authorizations").EnumerateArray().Select(a => a.GetString()!))
+        {
+            var authz = await (await client.PostAsGetAsync(authzUrl, ct)).Content.ReadFromJsonAsync<JsonElement>(ct);
+            var challenge = authz.GetProperty("challenges").EnumerateArray().Single(c => c.GetProperty("type").GetString() == "http-01");
+            await client.PostAsync(challenge.GetProperty("url").GetString()!, new { }, ct);
+        }
+        await PollOrderAsync(client, orderUrl, "ready", ct);
+
+        using var csrKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var csr = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=dup.observed.local", csrKey, HashAlgorithmName.SHA256);
+        var finalize = await client.PostAsync(orderJson.GetProperty("finalize").GetString()!,
+            new { csr = JwkConverter.Base64UrlEncode(csr.CreateSigningRequest()) }, ct);
+        Assert.Equal(HttpStatusCode.OK, finalize.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
+        var row = Assert.Single(await db.DeploymentObservations.AsNoTracking().ToListAsync(ct));
+        Assert.Equal(("192.0.2.10", "dup.observed.local"), (row.Address, row.Identifier));
     }
 
     [Fact]

@@ -112,7 +112,7 @@ else
     private static readonly string[] Operations =
     [
         "key-export", "pfx-export", "issuer-create-intermediate", "issuer-renew", "issuer-install-certificate", "issuer-upload-crl",
-        "issuer-make-default", "issuer-retire", "issuer-archive", "issuer-delete", "issuer-key-export", "issuer-pfx-export", "bulk-revoke", "policy-publish"
+        "issuer-make-default", "issuer-retire", "issuer-archive", "issuer-delete", "issuer-key-export", "issuer-pfx-export", "bulk-revoke", "policy-publish", "data-subject-erase"
     ];
 
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }

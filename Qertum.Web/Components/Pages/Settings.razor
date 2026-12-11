@@ -327,6 +327,23 @@ else
                                 </div>
                             </div>
                         </div>
+                        <div class="form-row cols-1">
+                            <div class="form-field">
+                                <label class="form-label" for="update-check">Check for new Qertum releases</label>
+                                <select class="form-select" id="update-check" disabled="@(!isAdmin)"
+                                        @key="updateCheckSelectKey" @onchange="OnUpdateCheckChangedAsync">
+                                    <option value="off" selected="@(!settings.CheckForUpdates)">off</option>
+                                    <option value="on" selected="@settings.CheckForUpdates">on</option>
+                                </select>
+                                @if (!isAdmin)
+                                {
+                                    <div class="form-help mt-2">Only an administrator can change this.</div>
+                                }
+                                <div class="form-help mt-2" data-test="update-check-help">
+                                    When on, the queue consumer asks the release feed on GitHub about once a day whether a newer Qertum release exists. The request carries no identifier of this installation. The result is shown on the About page and in the Attention panel; Qertum never downloads or installs anything. Leave it off on air-gapped installations.
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -781,6 +798,26 @@ else
                                 </div>
                             </div>
                         </div>
+                        <div class="form-row cols-1">
+                            <div class="form-field">
+                                <label class="form-label" for="est-peer-recording">Record the enrolling device's address</label>
+                                <select class="form-select" id="est-peer-recording" disabled="@(!isAdmin)"
+                                        @key="estPeerRecordingSelectKey" @onchange="OnEstPeerRecordingChangedAsync">
+                                    <option value="on" selected="@settings.RecordEstPeerAddresses">on</option>
+                                    <option value="off" selected="@(!settings.RecordEstPeerAddresses)">off</option>
+                                </select>
+                                @if (!isAdmin)
+                                {
+                                    <div class="form-help mt-2">Only an administrator can change this.</div>
+                                }
+                                <div class="form-help mt-2" data-test="est-peer-recording-help">
+                                    When on, each EST enrollment records the IP address the request came from (the device or its
+                                    NAT), so you can see where a certificate went. The address can belong to a person's device.
+                                    Turning it off records nothing further; addresses already recorded stay until the retention
+                                    period removes them.
+                                </div>
+                            </div>
+                        </div>
 
                         <div class="form-row cols-1 mt-4">
                             <div class="form-field">
@@ -901,6 +938,73 @@ else
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (activeTab == "probing")
+        {
+            <div class="form-card animate-in">
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <span class="bi bi-broadcast form-section-icon orange"></span>
+                        Endpoint probe
+                    </div>
+                    <div class="form-section-body">
+                        <div class="form-help mb-3" data-test="probe-help">
+                            When on, the CA makes outbound TLS connections to the names in its issued certificates and records
+                            which certificate each endpoint serves: this one, an older one, or another. It connects only to
+                            addresses inside the networks listed here; with none listed it probes nothing. Each certificate's
+                            owner can opt it out. Leave it off where the CA must not open connections.
+                        </div>
+                        @if (!isAdmin)
+                        {
+                            <div class="form-help mb-3">Only an administrator can change these settings.</div>
+                        }
+                        <div class="form-row cols-1">
+                            <div class="form-field">
+                                <label class="form-label" for="probe-enabled">Probing</label>
+                                <select class="form-select" id="probe-enabled" disabled="@(!isAdmin)" @onchange="OnProbeEnabledChanged">
+                                    <option value="on" selected="@probeEnabled">on</option>
+                                    <option value="off" selected="@(!probeEnabled)">off</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row cols-1">
+                            <div class="form-field">
+                                <label class="form-label" for="probe-networks">Networks the probe may connect to</label>
+                                <textarea class="form-control" id="probe-networks" rows="4" disabled="@(!isAdmin)"
+                                          value="@probeNetworks" @onchange="e => probeNetworks = e.Value?.ToString() ?? string.Empty"></textarea>
+                                <div class="form-help mt-2">One CIDR or address per line, at most 50. A private, loopback or shared range needs its own entry: 0.0.0.0/0 does not include it. Link-local addresses are never probed.</div>
+                            </div>
+                        </div>
+                        <div class="form-row cols-1">
+                            <div class="form-field">
+                                <label class="form-label" for="probe-names">Names to probe</label>
+                                <textarea class="form-control" id="probe-names" rows="3" disabled="@(!isAdmin)"
+                                          value="@probeNames" @onchange="e => probeNames = e.Value?.ToString() ?? string.Empty"></textarea>
+                                <div class="form-help mt-2">One name or suffix per line, such as .corp.example. Empty: every name in an allowed network.</div>
+                            </div>
+                        </div>
+                        <div class="form-row cols-1">
+                            <div class="form-field">
+                                <label class="form-label" for="probe-ports">Ports</label>
+                                <input class="form-control" id="probe-ports" disabled="@(!isAdmin)"
+                                       value="@probePorts" @onchange="e => probePorts = e.Value?.ToString() ?? string.Empty" />
+                                <div class="form-help mt-2">1 to 10 ports, separated by commas or spaces. Default 443.</div>
+                            </div>
+                        </div>
+                        @if (probeError is not null)
+                        {
+                            <div class="form-help text-danger mt-2" data-test="probe-error">@probeError</div>
+                        }
+                        @if (isAdmin)
+                        {
+                            <div class="form-row cols-1 mt-3">
+                                <button type="button" class="btn btn-primary" data-test="probe-save" @onclick="SaveProbeSettingsAsync">Save probe settings</button>
+                            </div>
+                        }
                     </div>
                 </div>
             </div>
@@ -1055,6 +1159,8 @@ else
     private int issuerStrengthSelectKey;
     private bool pendingTwoPersonApproval;
     private int twoPersonSelectKey;
+    private int updateCheckSelectKey;
+    private int estPeerRecordingSelectKey;
     private int caApprovalSelectKey;
     private int pqcStageSelectKey;
 
@@ -1069,6 +1175,7 @@ else
         new("revocation", "Revocation", "bi-slash-circle"),
         new("acme", "ACME", "bi-robot"),
         new("est", "EST", "bi-hdd-network"),
+        new("probing", "Probing", "bi-broadcast"),
         new("system", "System", "bi-gear"),
     ];
 
@@ -1282,6 +1389,114 @@ else
         await ApplyTwoPersonApprovalAsync(true);
     }
 
+    // The update check has its own admin-only endpoint; the general Save cannot change it. Either direction applies at once.
+    private async Task OnUpdateCheckChangedAsync(ChangeEventArgs args)
+    {
+        if (settings is null || !isAdmin) return;
+        var enable = string.Equals(args.Value?.ToString(), "on", StringComparison.Ordinal);
+        if (enable == settings.CheckForUpdates) return;
+        try
+        {
+            var updated = await CertificateRequestsApiClient.SetUpdateCheckAsync(enable);
+            settings.CheckForUpdates = updated.CheckForUpdates;
+            ShowNotification($"Update check is now {(updated.CheckForUpdates ? "on" : "off")}.", "success");
+        }
+        catch (Exception ex)
+        {
+            updateCheckSelectKey++;
+            ShowNotification($"Failed to change the update check: {ex.Message}", "danger");
+        }
+    }
+
+    // Probe settings have their own admin-only endpoint and their own Save; the general Save cannot change them.
+    private bool probeEnabled;
+    private string probeNetworks = string.Empty, probeNames = string.Empty, probePorts = "443";
+    private string? probeError;
+
+    private void LoadProbeSettings(CaSettings loaded)
+    {
+        probeEnabled = loaded.ProbeEnabled;
+        probeNetworks = string.Join("\n", ReadJsonList(loaded.ProbeAllowedNetworksJson));
+        probeNames = string.Join("\n", ReadJsonList(loaded.ProbeAllowedNamesJson));
+        List<int>? ports = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(loaded.ProbePortsJson))
+                ports = JsonSerializer.Deserialize<List<int>>(loaded.ProbePortsJson);
+        }
+        catch (JsonException)
+        {
+        }
+        probePorts = ports is { Count: > 0 } ? string.Join(", ", ports) : "443";
+    }
+
+    private static List<string> ReadJsonList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<string>>(json) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    private static List<string> Lines(string text) =>
+        [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+
+    private void OnProbeEnabledChanged(ChangeEventArgs args) =>
+        probeEnabled = string.Equals(args.Value?.ToString(), "on", StringComparison.Ordinal);
+
+    private async Task SaveProbeSettingsAsync()
+    {
+        if (!isAdmin) return;
+        probeError = null;
+        var ports = new List<int>();
+        foreach (var token in probePorts.Split([',', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(token, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port))
+            {
+                probeError = $"'{token}' is not a port number.";
+                return;
+            }
+            ports.Add(port);
+        }
+        try
+        {
+            var saved = await CertificateRequestsApiClient.SetProbeSettingsAsync(new ProbeSettingsRequest
+            {
+                Enabled = probeEnabled,
+                AllowedNetworks = Lines(probeNetworks),
+                AllowedNames = Lines(probeNames),
+                Ports = ports
+            });
+            probeEnabled = saved.Enabled;
+            probeNetworks = string.Join("\n", saved.AllowedNetworks);
+            probeNames = string.Join("\n", saved.AllowedNames);
+            probePorts = string.Join(", ", saved.Ports);
+            ShowNotification($"Endpoint probe settings saved. Probing is {(saved.Enabled ? "on" : "off")}.", "success");
+        }
+        catch (Exception ex)
+        {
+            probeError = ex.WithCorrelationId($"Failed to save the probe settings: {ex.Message}");
+        }
+    }
+
+    // EST peer recording has its own admin-only endpoint; the general Save cannot change it. Either direction applies at once.
+    private async Task OnEstPeerRecordingChangedAsync(ChangeEventArgs args)
+    {
+        if (settings is null || !isAdmin) return;
+        var enable = string.Equals(args.Value?.ToString(), "on", StringComparison.Ordinal);
+        if (enable == settings.RecordEstPeerAddresses) return;
+        try
+        {
+            var updated = await CertificateRequestsApiClient.SetEstPeerRecordingAsync(enable);
+            settings.RecordEstPeerAddresses = updated.RecordEstPeerAddresses;
+            ShowNotification($"EST peer recording is now {(updated.RecordEstPeerAddresses ? "on" : "off")}.", "success");
+        }
+        catch (Exception ex)
+        {
+            estPeerRecordingSelectKey++;
+            ShowNotification($"Failed to change EST peer recording: {ex.Message}", "danger");
+        }
+    }
+
     // The switch has its own admin-only endpoint; the general Save deliberately cannot change it.
     private async Task ApplyTwoPersonApprovalAsync(bool enabled)
     {
@@ -1381,6 +1596,7 @@ else
             secretStorageStatus = secretStorageStatusTask.Result;
             targetProvider = secretStorageStatus.CurrentProvider;
             allowedNetworks = ParseNetworks(settings.AcmeChallengeAllowedNetworksJson);
+            LoadProbeSettings(settings);
             eabKeys = [.. await CertificateRequestsApiClient.GetAcmeExternalAccountKeysAsync()];
             estCredentials = [.. await CertificateRequestsApiClient.GetEstEnrollmentCredentialsAsync()];
             templates = [.. await CertificateRequestsApiClient.GetCertificateTemplatesAsync()];

@@ -57,6 +57,49 @@ public sealed class KeyRingAtRestTests : IDisposable
         Assert.Equal("ca-key-material", Unprotect(reader, payload));
     }
 
+    /// <summary>
+    /// Each key file names its decryptor by assembly-qualified name, and release images carry the release as assembly
+    /// version: a 1.1.0 key file names <c>Qertum.Services, Version=1.1.0.0</c>, which an image of another version
+    /// (a dev build is 1.0.0.0, a rollback is older) could not load, so the CA key became unreadable. Found by the
+    /// scripted upgrade rehearsal.
+    /// </summary>
+    [Theory]
+    [InlineData("99.0.0.0")]
+    [InlineData("0.0.0.1")]
+    public void KeyFilesWrittenByAnotherReleaseVersion_StillDecrypt(string version)
+    {
+        string payload;
+        using (var writer = Process(SecretProtectorFactory.Create(_dataDir)))
+            payload = Protect(writer, "ca-key-material");
+        RewriteDecryptorType(name => System.Text.RegularExpressions.Regex.Replace(name, @"Version=[0-9.]+", "Version=" + version));
+
+        using var reader = Process(SecretProtectorFactory.Create(_dataDir));
+        Assert.Equal("ca-key-material", Unprotect(reader, payload));
+    }
+
+    [Fact]
+    public void AKeyFileNamingAnotherQertumType_IsStillRefused()
+    {
+        string payload;
+        using (var writer = Process(SecretProtectorFactory.Create(_dataDir)))
+            payload = Protect(writer, "ca-key-material");
+        RewriteDecryptorType(name => name.Replace("SecretProtectorXmlEncryptor", "SomethingElse"));
+
+        using var reader = Process(SecretProtectorFactory.Create(_dataDir));
+        Assert.ThrowsAny<Exception>(() => Unprotect(reader, payload));
+    }
+
+    private void RewriteDecryptorType(Func<string, string> change)
+    {
+        foreach (var file in Directory.GetFiles(KeysDir, "key-*.xml"))
+        {
+            var xml = System.Xml.Linq.XDocument.Load(file);
+            foreach (var attribute in System.Xml.Linq.Extensions.Attributes(xml.Descendants(), "decryptorType"))
+                attribute.Value = change(attribute.Value);
+            xml.Save(file);
+        }
+    }
+
     [Fact]
     public void PlainKeyFilesFromAnOlderVersion_AreEncryptedInPlace_AndStillDecrypt()
     {

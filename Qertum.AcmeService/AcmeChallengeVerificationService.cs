@@ -87,6 +87,9 @@ internal sealed class AcmeChallengeVerificationService(
             {
                 challenge.Status = "valid";
                 challenge.ValidatedAtUtc = _clock.GetUtcNow().UtcDateTime;
+                challenge.ValidatedAddress = result.ConnectedAddress is { } address
+                    ? Qertum.Services.Deployment.DeploymentObservationRecorder.Normalize(address)
+                    : null;
                 diagnostics.Record(LifecycleSubjectTypes.AcmeOrder, orderId, DiagnosticActions.ChallengeValid, PerformedBy,
                     detail: $"{challenge.Type} for {identifier} validated on attempt {challenge.ValidationAttempts}.",
                     data: new { challengeType = challenge.Type, identifier, attempt = challenge.ValidationAttempts });
@@ -161,21 +164,23 @@ internal sealed class AcmeChallengeVerificationService(
         auth.Status = "valid";
         diagnostics.Record(LifecycleSubjectTypes.AcmeOrder, auth.OrderId, DiagnosticActions.AuthorizationValid, PerformedBy,
             detail: $"Authorization for {auth.IdentifierValue} is valid.");
-        // Persist authz status so the AllAsync DB query below sees the updated value.
-        await db.SaveChangesAsync(ct);
 
-        // Order is ready when all its authorizations are valid
+        // The order is ready when all its authorizations are valid: this one is, so ask about the others. The
+        // authorization and the order are saved together: a client polls its authorization and finalizes as soon
+        // as it reads "valid" (RFC 8555 §7.5.1), so a commit showing the authorization valid while the order is
+        // still pending makes finalize answer orderNotReady (and a crash between two saves left it pending).
         var order = auth.Order;
-        var allAuthsValid = await db.AcmeAuthorizations
-            .Where(a => a.OrderId == order.Id)
+        var othersValid = await db.AcmeAuthorizations
+            .Where(a => a.OrderId == order.Id && a.Id != auth.Id)
             .AllAsync(a => a.Status == "valid", ct);
 
-        if (allAuthsValid && order.Status == "pending")
+        if (othersValid && order.Status == "pending")
         {
             order.Status = "ready";
             diagnostics.Record(LifecycleSubjectTypes.AcmeOrder, order.Id, DiagnosticActions.OrderReady, PerformedBy,
                 detail: "Every authorization is valid; the order is ready to finalize.");
         }
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>

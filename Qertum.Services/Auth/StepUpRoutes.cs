@@ -30,7 +30,12 @@ public static class StepUpRoutes
         ("POST", "/v1/issuance-policies/{id:guid}/publish"),
         ("POST", "/v1/approvals/{id:guid}/approve"),
         ("POST", "/v1/approvals/{id:guid}/deny"),
-        ("PUT", "/v1/settings/two-person-approval")
+        ("PUT", "/v1/settings/two-person-approval"),
+        // Personal data leaves the CA (export) or is destroyed (erase).
+        ("POST", "/v1/data-subjects/export"),
+        ("POST", "/v1/data-subjects/erasures/{id:guid}/execute"),
+        // Widens or narrows where the CA connects; deliberately not on the approval table (one admin decides).
+        ("PUT", "/v1/settings/probe")
     ];
 
     private static readonly HashSet<string> Keys =

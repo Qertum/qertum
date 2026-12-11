@@ -21,6 +21,21 @@ internal static class BackgroundJobRegistration
         services.AddScoped<IBackgroundJobHandler, NoticeJobHandler>();
         services.AddScoped<IBackgroundJobHandler, AuditCheckpointJobHandler>();
         services.AddScoped<IBackgroundJobHandler, NotificationDeliveryRetentionJobHandler>();
+        // The update check: an admin switch decides whether it runs; the typed client never logs the URL and
+        // follows redirects itself (same host, https, once).
+        services.AddHttpClient<UpdateCheck.ReleaseFeedClient>(client => client.Timeout = TimeSpan.FromSeconds(10))
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddScoped<IBackgroundJobHandler, UpdateCheck.UpdateCheckJobHandler>();
+        // The endpoint probe: an admin switch decides whether it runs; the prober connects only to addresses
+        // the runner allowed, and the limiter is one budget for every probe job of the process.
+        services.AddSingleton(sp => new Qertum.Services.Deployment.Probe.TlsProber(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<Qertum.Services.Deployment.Probe.IProbeResolver, Qertum.Services.Deployment.Probe.DnsProbeResolver>();
+        services.AddSingleton(sp => new Qertum.Services.Deployment.Probe.ProbeRateLimiter(
+            sp.GetRequiredService<IOptions<Qertum.Services.Deployment.Probe.EndpointProbeOptions>>().Value.MaxProbesPerMinute));
+        services.AddScoped<Qertum.Services.Deployment.Probe.ProbeRunner>();
+        services.AddScoped<IBackgroundJobHandler, EndpointProbeJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, EndpointProbeScheduleJobHandler>();
         services.AddHostedService<BackgroundJobProcessor>();
         services.AddHostedService<CrlRefreshScheduler>();
         services.AddIntervalJob(sp => AutoRenewalJobHandler.Schedule(sp.GetRequiredService<IOptions<AutoRenewalOptions>>().Value));
@@ -30,6 +45,8 @@ internal static class BackgroundJobRegistration
         services.AddIntervalJob(_ => ApprovalRetentionJobHandler.Schedule);
         services.AddIntervalJob(_ => NotificationDeliveryRetentionJobHandler.Schedule);
         services.AddIntervalJob(sp => NoticeJobHandler.Schedule(sp.GetRequiredService<IOptions<NoticesOptions>>().Value));
+        services.AddIntervalJob(sp => UpdateCheck.UpdateCheckJobHandler.Schedule(sp.GetRequiredService<IOptions<UpdateCheck.UpdateCheckOptions>>().Value));
+        services.AddIntervalJob(sp => EndpointProbeScheduleJobHandler.Schedule(sp.GetRequiredService<IOptions<Qertum.Services.Deployment.Probe.EndpointProbeOptions>>().Value));
         services.AddIntervalJob(sp => AuditCheckpointJobHandler.Schedule(sp.GetRequiredService<IOptions<Qertum.Services.AuditLogOptions>>().Value.Checkpoint));
         return services;
     }

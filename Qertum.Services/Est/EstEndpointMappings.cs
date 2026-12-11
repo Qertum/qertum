@@ -142,7 +142,11 @@ public static class EstEndpointMappings
                 .FirstOrDefaultAsync(ct);
 
             if (existingForRetry is not null)
+            {
+                // A device polling for its certificate is still there: the sighting moves forward.
+                await RecordPeerAsync(ctx, settings, existingForRetry.Id, ct);
                 return await RespondForRequestStatusAsync(existingForRetry, ct);
+            }
 
             var existingForIdentity = await db.CertificateRequests
                 .AsNoTracking()
@@ -211,6 +215,7 @@ public static class EstEndpointMappings
                 detail: $"Enrolled {commonName}.",
                 data: new { certificateRequestId = (Guid)created.Id, autoApproved = settings.EstAutoApprove });
 
+            await RecordPeerAsync(ctx, settings, created.Id, ct);
             return await RespondForRequestStatusAsync(created, ct);
         })
         .CountEnrollments(EstEnrollmentMetricsFilter.Enroll)
@@ -349,7 +354,11 @@ public static class EstEndpointMappings
                 .FirstOrDefaultAsync(ct);
 
             if (existingForRetry is not null)
+            {
+                // A device polling for its certificate is still there: the sighting moves forward.
+                await RecordPeerAsync(ctx, settings, existingForRetry.Id, ct);
                 return await RespondForRequestStatusAsync(existingForRetry, ct);
+            }
 
             // The certificate actually being renewed: the request whose issued serial matches the
             // one just presented over mTLS. This is what CreateAsync needs to skip the active-CN
@@ -397,12 +406,34 @@ public static class EstEndpointMappings
             if (settings.EstAutoApprove)
                 approvalQueue.TrySignal();
 
+            await RecordPeerAsync(ctx, settings, created.Id, ct);
             return await RespondForRequestStatusAsync(created, ct);
         })
         .CountEnrollments(EstEnrollmentMetricsFilter.Reenroll)
         .RequireRateLimiting(EstRateLimiting.PolicyName);
 
         return endpoints;
+    }
+
+    /// <summary>
+    /// Records the enrolling TCP peer (the device or its NAT; EST never trusts forwarded headers) as a deployment
+    /// observation of the request, unless an admin turned <see cref="CaSettings.RecordEstPeerAddresses"/> off. Never
+    /// fails the enrollment, and never logs the address: it can belong to a person's device.
+    /// </summary>
+    private static async Task RecordPeerAsync(HttpContext ctx, CaSettings settings, CertificateRequestId requestId, CancellationToken ct)
+    {
+        if (!settings.RecordEstPeerAddresses || ctx.Connection.RemoteIpAddress is not { } address)
+            return;
+        try
+        {
+            await ctx.RequestServices.GetRequiredService<Deployment.IDeploymentObservationRecorder>()
+                .RecordAsync(requestId, DeploymentObservationSource.EstPeer, address, null, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Qertum.Services.Est.EstEndpointMappings")
+                .LogWarning("Could not record the EST peer of request {RequestId}: {Error}", requestId, ex.GetType().Name);
+        }
     }
 
     /// <summary>

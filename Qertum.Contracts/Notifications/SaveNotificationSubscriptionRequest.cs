@@ -36,6 +36,7 @@ public sealed class SaveNotificationSubscriptionRequest
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "channel")]
 [JsonDerivedType(typeof(SaveWebhookTargetRequest), "Webhook")]
 [JsonDerivedType(typeof(SaveEmailTargetRequest), "Email")]
+[JsonDerivedType(typeof(SaveSlackTargetRequest), "Slack")]
 public class SaveNotificationTargetRequest
 {
     /// <summary>The existing target's id on update; absent for a new target.</summary>
@@ -76,4 +77,19 @@ public sealed class SaveEmailTargetRequest : SaveNotificationTargetRequest
 
     /// <summary><c>Notice</c> family only: also send to the certificate's contact.</summary>
     public bool IncludeCertificateContact { get; init; }
+}
+
+/// <summary>A Slack target: a Block Kit message to an incoming webhook.</summary>
+public sealed class SaveSlackTargetRequest : SaveNotificationTargetRequest
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override NotificationChannelKind? Channel => NotificationChannelKind.Slack;
+
+    /// <summary>
+    /// The incoming-webhook URL (<c>https://hooks.slack.com/services/…</c>). Required for a new target; on update
+    /// <see langword="null"/> keeps the stored one. It cannot be cleared.
+    /// </summary>
+    [StringLength(SlackWebhookUrl.MaxLength)]
+    public string? Url { get; init; }
 }

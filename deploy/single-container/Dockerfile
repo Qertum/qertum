@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 # Build stage: restore + publish each runtime service into its own /app folder.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 ARG VERSION=dev
 ARG SOURCE_REVISION=
@@ -27,17 +27,29 @@ RUN if [ "$VERSION" = dev ]; then set --; else test -n "$SOURCE_REVISION" && set
     dotnet publish Qertum.RestoreCheck/Qertum.RestoreCheck.csproj     -c Release -o /app/restorecheck "$@"
 
 # ---------------------------------------------------------------------------
+# IP geolocation data (DB-IP Lite city, CC BY 4.0): downloaded on every build and checked against this pin, so no
+# address is ever sent to an online lookup service. DB-IP serves only recent months, so an old pin stops building:
+# the pin (URL and SHA-256) moves to a newer month in both Dockerfiles together.
+# ---------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS geoip
+ARG GEOIP_URL=https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz
+ARG GEOIP_SHA256=9d04994aff5295a26485012de9ef78510b62d2855f23b770f6934235afc12ae4
+RUN curl -fsSL --retry 3 "$GEOIP_URL" -o /tmp/geoip.mmdb.gz \
+    && echo "$GEOIP_SHA256  /tmp/geoip.mmdb.gz" | sha256sum -c - \
+    && mkdir -p /geoip && gunzip -c /tmp/geoip.mmdb.gz > /geoip/dbip-city-lite.mmdb
+
+# ---------------------------------------------------------------------------
 # Valkey stage: only the server binary is taken from the official image, pinned by digest, so
 # the shared cache runs the same Valkey version as the AppHost and the tests. Valkey (BSD-3-Clause,
 # Redis-compatible) replaced Redis, whose version 8 is offered only under RSALv2, SSPLv1 or AGPLv3.
 # No third-party apt repository is added to the runtime image. See "Bumping the base image" in the README.
 # ---------------------------------------------------------------------------
-FROM valkey/valkey:9.1@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508 AS valkey
+FROM valkey/valkey:9.1@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e AS valkey
 
 # ---------------------------------------------------------------------------
 # Runtime stage: ASP.NET runtime + runit running Valkey and the five processes.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 
 # runit supervises Valkey and the five .NET processes (it pulls in no Python, unlike the
 # supervisord it replaced); tini is PID 1 and reaps orphans; tpm2-tools is for the LocalTpm
@@ -56,6 +68,9 @@ RUN apt-get update \
 COPY --from=valkey /usr/local/bin/valkey-server /usr/local/bin/valkey-server
 
 COPY --from=build /app /app
+# Read memory-mapped by the API only; Geolocation__DatabasePath empty or the file missing turns geolocation off.
+COPY --from=geoip /geoip/dbip-city-lite.mmdb /usr/share/qertum/geoip/dbip-city-lite.mmdb
+ENV Geolocation__DatabasePath=/usr/share/qertum/geoip/dbip-city-lite.mmdb
 COPY LICENSE THIRD-PARTY-NOTICES.txt /usr/share/doc/qertum/
 COPY deploy/single-container/service /etc/qertum/service
 COPY deploy/single-container/entrypoint.sh /usr/local/bin/entrypoint.sh

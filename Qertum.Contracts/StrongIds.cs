@@ -339,3 +339,29 @@ public sealed class NoteIdJsonConverter : JsonConverter<NoteId>
     public override void Write(Utf8JsonWriter writer, NoteId value, JsonSerializerOptions options)
         => writer.WriteStringValue(value.Value);
 }
+
+/// <summary>Strongly-typed identifier for a <see cref="Site"/>. Serializes as a plain GUID string.</summary>
+[JsonConverter(typeof(SiteIdJsonConverter))]
+public readonly record struct SiteId(Guid Value)
+{
+    /// <summary>Implicit conversion from <see cref="Guid"/>.</summary>
+    public static implicit operator SiteId(Guid value) => new(value);
+
+    /// <summary>Implicit conversion to <see cref="Guid"/>.</summary>
+    public static implicit operator Guid(SiteId id) => id.Value;
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>JSON converter that serializes <see cref="SiteId"/> as a plain GUID string.</summary>
+public sealed class SiteIdJsonConverter : JsonConverter<SiteId>
+{
+    /// <inheritdoc />
+    public override SiteId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => new(reader.GetGuid());
+
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, SiteId value, JsonSerializerOptions options)
+        => writer.WriteStringValue(value.Value);
+}

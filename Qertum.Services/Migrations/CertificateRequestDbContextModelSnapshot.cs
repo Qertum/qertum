@@ -16,7 +16,7 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125104338_NotificationSubscriptions";
+    public override string LastMigrationId => "20261209183824_AddDataSubjectErasures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -135,6 +135,10 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ValidatedAddress")
+                    .HasMaxLength(45)
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("ValidatedAtUtc")
@@ -536,6 +540,9 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("CertificateValidityDays")
                     .HasColumnType("INTEGER");
 
+                b.Property<bool>("CheckForUpdates")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("Country")
                     .HasMaxLength(2)
                     .HasColumnType("TEXT");
@@ -601,8 +608,23 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasDefaultValue("Enforce");
 
+                b.Property<string>("ProbeAllowedNamesJson")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ProbeAllowedNetworksJson")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("ProbeEnabled")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ProbePortsJson")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("PublicBaseUrl")
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("RecordEstPeerAddresses")
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("RequireIndependentCaApproval")
                     .HasColumnType("INTEGER");
@@ -627,6 +649,22 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_CaSettings_Id", "\"Id\" = 1");
                     });
+            });
+
+        modelBuilder.Entity("Qertum.Services.CertificateName", b =>
+            {
+                b.Property<Guid>("CertificateRequestId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(253)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("CertificateRequestId", "Name");
+
+                b.HasIndex("Name");
+
+                b.ToTable("CertificateNames");
             });
 
         modelBuilder.Entity("Qertum.Services.CertificateNote", b =>
@@ -695,6 +733,10 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("KeyAlgorithm")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("LeafSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
                 b.Property<DateTime?>("PolicyEvaluatedAtUtc")
                     .HasColumnType("TEXT");
 
@@ -702,6 +744,10 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("PqcCertificatePem")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PqcLeafSha256")
+                    .HasMaxLength(64)
                     .HasColumnType("TEXT");
 
                 b.Property<string>("PqcPrivateKeyPem")
@@ -713,6 +759,9 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("PrivateKeyPem")
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("ProbeExcluded")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("PropertiesJson")
                     .HasColumnType("TEXT");
@@ -944,6 +993,106 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                         UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                         ValidityDays = 3650
                     });
+            });
+
+        modelBuilder.Entity("Qertum.Services.DataSubjectErasure", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ErasedJson")
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExecutedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("FinishedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("KeptCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("QueryJson")
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Status", "CreatedAtUtc");
+
+                b.ToTable("DataSubjectErasures");
+            });
+
+        modelBuilder.Entity("Qertum.Services.DeploymentObservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(45)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("CertificateRequestId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("FirstSeenUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Identifier")
+                    .HasMaxLength(253)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("LastSeenUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CertificateRequestId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_DeploymentObservations_Retrieved")
+                    .HasFilter("\"Source\" = 'Retrieved'");
+
+                b.HasIndex("LastSeenUtc");
+
+                b.HasIndex("CertificateRequestId", "Source", "Address")
+                    .IsUnique()
+                    .HasFilter("\"Address\" IS NOT NULL AND \"Source\" NOT IN ('AcmeValidation', 'Probe', 'Acknowledgement')");
+
+                b.HasIndex(new[] { "CertificateRequestId", "Address", "Identifier" }, "IX_DeploymentObservations_Acknowledgement")
+                    .IsUnique()
+                    .HasFilter("\"Source\" = 'Acknowledgement'");
+
+                b.HasIndex(new[] { "CertificateRequestId", "Address", "Identifier" }, "IX_DeploymentObservations_AcmeValidation")
+                    .IsUnique()
+                    .HasFilter("\"Source\" = 'AcmeValidation'");
+
+                b.HasIndex(new[] { "CertificateRequestId", "Address", "Identifier" }, "IX_DeploymentObservations_Probe")
+                    .IsUnique()
+                    .HasFilter("\"Source\" = 'Probe'");
+
+                b.ToTable("DeploymentObservations");
             });
 
         modelBuilder.Entity("Qertum.Services.Est.EstEnrollmentCredential", b =>
@@ -1559,6 +1708,100 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PqcExceptions");
             });
 
+        modelBuilder.Entity("Qertum.Services.ProbeStateChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("AtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FromState")
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ProbeTargetId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ServedFingerprint")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ToState")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProbeTargetId", "AtUtc");
+
+                b.ToTable("ProbeStateChanges");
+            });
+
+        modelBuilder.Entity("Qertum.Services.ProbeTarget", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(45)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("CertificateRequestId")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool?>("ChainMatches")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("LastCheckedUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(253)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Port")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("ServedByQertum")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ServedFingerprint")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("StateSinceUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UnreachableReason")
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("LastCheckedUtc");
+
+                b.HasIndex("CertificateRequestId", "Name", "Port")
+                    .IsUnique()
+                    .HasDatabaseName("IX_ProbeTargets_NoAddress")
+                    .HasFilter("\"Address\" IS NULL");
+
+                b.HasIndex("CertificateRequestId", "Name", "Address", "Port")
+                    .IsUnique()
+                    .HasFilter("\"Address\" IS NOT NULL");
+
+                b.ToTable("ProbeTargets");
+            });
+
         modelBuilder.Entity("Qertum.Services.RolePermission", b =>
             {
                 b.Property<int>("Id")
@@ -1581,6 +1824,92 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("RolePermissions");
+            });
+
+        modelBuilder.Entity("Qertum.Services.Site", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("Latitude")
+                    .HasColumnType("REAL");
+
+                b.Property<double>("Longitude")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Sites");
+            });
+
+        modelBuilder.Entity("Qertum.Services.SiteRange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Network")
+                    .IsRequired()
+                    .HasMaxLength(43)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SiteId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Network")
+                    .IsUnique();
+
+                b.HasIndex("SiteId");
+
+                b.ToTable("SiteRanges");
+            });
+
+        modelBuilder.Entity("Qertum.Services.UpdateCheckStatus", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("LastAttemptUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("LastSuccessUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LatestVersion")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ReleaseUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("UpdateCheckStatus", t =>
+                    {
+                        t.HasCheckConstraint("CK_UpdateCheckStatus_Id", "\"Id\" = 1");
+                    });
             });
 
         modelBuilder.Entity("Qertum.Services.Webhooks.WebhookDestinationPolicyState", b =>
@@ -1680,6 +2009,17 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasDiscriminator().HasValue("Email");
+            });
+
+        modelBuilder.Entity("Qertum.Services.SlackTarget", b =>
+            {
+                b.HasBaseType("Qertum.Services.NotificationTarget");
+
+                b.Property<string>("Url")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("SlackUrl");
+
+                b.HasDiscriminator().HasValue("Slack");
             });
 
         modelBuilder.Entity("Qertum.Services.WebhookTarget", b =>

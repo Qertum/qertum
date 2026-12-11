@@ -29,7 +29,9 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 The first command proves `SHA256SUMS` is the one we signed; the second proves your downloads match it. On macOS use `shasum -a 256 --check --ignore-missing SHA256SUMS`. If a verification fails with the primary key, try the spare key before treating the download as untrusted.
 
-The wiki page [Verify a Release](https://github.com/Qertum/qertum/wiki/Verify-a-Release) walks through the same steps.
+From 1.2.0, each image's index (annotation `org.opencontainers.image.revision`) and `qca --version` name the commit on this repository that they were built from, the one the release tag points at.
+
+The wiki page [Verify a Release](https://github.com/Qertum/qertum/wiki/Verify-a-Release) walks through the same steps and shows how to build an image from that commit.
 
 ## Proof that the keys live in a YubiKey
 

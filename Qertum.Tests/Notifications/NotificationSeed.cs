@@ -23,6 +23,15 @@ internal static class NotificationSeed
         return (subscription, target);
     }
 
+    public static async Task<(NotificationSubscription Subscription, SlackTarget Target)> SlackSubscriptionAsync(
+        CertificateRequestDbContext db, WebhookEventFamily family, string url, string eventsJson = "[]",
+        bool subscriptionEnabled = true, bool targetEnabled = true, CancellationToken ct = default)
+    {
+        var target = new SlackTarget { Url = url, IsEnabled = targetEnabled };
+        var subscription = await AddAsync(db, family, eventsJson, subscriptionEnabled, target, ct);
+        return (subscription, target);
+    }
+
     /// <summary>Adds one more webhook target to an existing subscription.</summary>
     public static async Task<WebhookTarget> AddWebhookTargetAsync(CertificateRequestDbContext db,
         NotificationSubscription subscription, string url, CancellationToken ct, bool isEnabled = true)

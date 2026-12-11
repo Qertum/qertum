@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Reflection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Qertum.QueueConsumer;
@@ -35,6 +36,67 @@ public sealed class WebhookDestinationConnectionTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Single(resolver.Hosts);
         Assert.Single(connector.Endpoints);
+    }
+
+    [Fact]
+    public async Task SlackSenderUsesTheCheckedHttpClient()
+    {
+        var resolver = new RecordingResolver([IPAddress.Parse("8.8.8.8")]);
+        var connector = new RecordingConnector();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddOptions();
+        services.AddSingleton<IWebhookDnsResolver>(resolver);
+        services.AddSingleton<IWebhookSocketConnector>(connector);
+        services.AddNotificationDelivery();
+        using var provider = services.BuildServiceProvider();
+        var senders = provider.GetServices<INotificationSender>().ToList();
+        Assert.Equal(senders.Count, senders.Select(s => s.Kind).Distinct().Count());
+        var slack = Assert.Single(senders.OfType<SlackSender>());
+        var clientField = typeof(SlackSender).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(HttpClient));
+        var client = Assert.IsType<HttpClient>(clientField.GetValue(slack));
+
+        using var response = await SendAsync(client, "http://hook.invalid/receive", PublicPolicy());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single(connector.Endpoints);
+    }
+
+    [Fact]
+    public async Task SlackSenderClientNeverLogsTheUrlPath()
+    {
+        var capture = new CapturingLoggerProvider();
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace).AddProvider(capture));
+        services.AddOptions();
+        services.AddSingleton<IWebhookDnsResolver>(new RecordingResolver([IPAddress.Parse("8.8.8.8")]));
+        services.AddSingleton<IWebhookSocketConnector>(new RecordingConnector());
+        services.AddNotificationDelivery();
+        using var provider = services.BuildServiceProvider();
+        var slack = provider.GetServices<INotificationSender>().OfType<SlackSender>().Single();
+        var client = (HttpClient)typeof(SlackSender).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(field => field.FieldType == typeof(HttpClient)).GetValue(slack)!;
+
+        using var response = await SendAsync(client, "http://hook.invalid/services/T0ABC/B0DEF/SECRETTOKEN", PublicPolicy());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain(capture.Lines, line => line.Contains("SECRETTOKEN", StringComparison.Ordinal));
+    }
+
+    private sealed class CapturingLoggerProvider : Microsoft.Extensions.Logging.ILoggerProvider
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new Logger(Lines);
+        public void Dispose() { }
+
+        private sealed class Logger(System.Collections.Concurrent.ConcurrentQueue<string> lines) : Microsoft.Extensions.Logging.ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+            public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId,
+                TState state, Exception? exception, Func<TState, Exception?, string> formatter) => lines.Enqueue(formatter(state, exception));
+        }
     }
 
     [Fact]

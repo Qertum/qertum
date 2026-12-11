@@ -65,6 +65,9 @@ internal sealed class FakeRevocationStatusService(IReadOnlyDictionary<string, Oc
     public Task<CaSettings> SetIssuerStrengthAsync(IssuerStrengthMode mode, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<CaSettings> SetRevokedIssuerModeAsync(RevokedIssuerMode mode, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<CaSettings> SetTwoPersonApprovalAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<CaSettings> SetUpdateCheckAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<CaSettings> SetEstPeerRecordingAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<ProbeSettingsResponse> SetProbeSettingsAsync(ProbeSettingsRequest request, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<CaSettings> SetupOrUpdateSettingsAsync(CaSettings settings, string performedBy, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<long> ClaimNextCrlNumberAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task RecordBaseCrlAsync(long crlNumber, DateTime thisUpdateUtc, CancellationToken cancellationToken = default) => throw new NotImplementedException();

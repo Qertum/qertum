@@ -29,7 +29,7 @@ public static class NoticeEndpointMappings
             if (!string.IsNullOrWhiteSpace(kind))
             {
                 if (!Enum.TryParse<NoticeKind>(kind, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
-                    return ApiProblem.BadRequest($"Unknown kind '{kind}'. Use Expiring, RenewalStalled or RenewalFailed.");
+                    return ApiProblem.BadRequest($"Unknown kind '{kind}'. Use Expiring, RenewalStalled, RenewalFailed or RenewalNotDeployed.");
                 wantedKind = parsed;
             }
 

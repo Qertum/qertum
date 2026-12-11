@@ -44,7 +44,8 @@ public sealed class NoticeSweeper(
         var resolved = await ResolveAsync(now, cancellationToken);
         var raised = await RaiseExpiringAsync(now, opts, cancellationToken)
                      + await RaiseStalledAsync(now, settings, opts, cancellationToken)
-                     + await RaiseFailedAsync(now, settings, opts, cancellationToken);
+                     + await RaiseFailedAsync(now, settings, opts, cancellationToken)
+                     + await RaiseNotDeployedAsync(now, opts, cancellationToken);
         var queued = await DeliverAsync(now, cancellationToken);
         var pruned = await PruneAsync(now, opts, cancellationToken);
         return new NoticeSweepResult(resolved, raised, queued, pruned);
@@ -120,6 +121,9 @@ public sealed class NoticeSweeper(
                        && !withRenewal.Contains(notice.RequestId);
             case NoticeKind.RenewalStalled:
                 return request.Status == CertificateRequestStatus.Pending;
+            case NoticeKind.RenewalNotDeployed:
+                return request.Status == CertificateRequestStatus.Issued && notice.SourceRequestId is { } old
+                       && await NotDeployedRenewals(now).AnyAsync(r => r.Id == notice.RequestId && r.Source == old, ct);
             case NoticeKind.RenewalFailed:
                 if (request.Status != CertificateRequestStatus.Rejected) return false;
                 // Replaced: a newer renewal of the same certificate means someone (or auto-renewal) tried again.
@@ -199,6 +203,48 @@ public sealed class NoticeSweeper(
             if (await TryRaiseAsync(r.Id, r.Source, r.CommonName, NoticeKind.RenewalFailed, 1, now, _ => false, existing, ct)) raised++;
         }
         return raised + await EscalateAsync(NoticeKind.RenewalFailed, now, opts, ct);
+    }
+
+    /// <summary>
+    /// Issued, unexpired renewals not seen deployed whose certificate was seen deployed, is <c>Issued</c> or
+    /// <c>Revoked</c> (auto-revoke on renewal revokes it while it may still be served), is not expired past the grace,
+    /// and has no newer issued renewal. The day threshold is applied by the caller.
+    /// </summary>
+    private IQueryable<NotDeployedRenewal> NotDeployedRenewals(DateTime now)
+    {
+        var graceStart = now.AddDays(-NoticeRules.ExpiredGraceDays);
+        var evidence = Deployment.DeploymentEvidence.Rows(db).Select(o => o.CertificateRequestId);
+        return from r in db.CertificateRequests.AsNoTracking()
+               where r.Status == CertificateRequestStatus.Issued && r.RenewedFromId != null && r.ValidTo > now
+                     && !evidence.Contains(r.Id)
+               join o in db.CertificateRequests.AsNoTracking() on r.RenewedFromId equals o.Id
+               where (o.Status == CertificateRequestStatus.Issued || o.Status == CertificateRequestStatus.Revoked)
+                     && o.ValidTo != null && o.ValidTo >= graceStart && evidence.Contains(o.Id)
+                     && !db.CertificateRequests.Any(n => n.RenewedFromId == o.Id && n.Status == CertificateRequestStatus.Issued
+                                                         && n.CreatedAtUtc > r.CreatedAtUtc)
+               select new NotDeployedRenewal { Id = r.Id, CommonName = r.CommonName, Source = o.Id, OldValidTo = o.ValidTo!.Value };
+    }
+
+    private sealed class NotDeployedRenewal
+    {
+        public CertificateRequestId Id { get; init; }
+        public string? CommonName { get; init; }
+        public CertificateRequestId Source { get; init; }
+        public DateTime OldValidTo { get; init; }
+    }
+
+    private async Task<int> RaiseNotDeployedAsync(DateTime now, NoticesOptions opts, CancellationToken ct)
+    {
+        var horizon = now.AddDays(opts.RenewalNotDeployedDays);
+        var due = await NotDeployedRenewals(now).Where(r => r.OldValidTo <= horizon).ToListAsync(ct);
+
+        var existing = await ExistingStepsAsync(NoticeKind.RenewalNotDeployed, ct);
+        var raised = 0;
+        foreach (var r in due)
+        {
+            if (await TryRaiseAsync(r.Id, r.Source, r.CommonName, NoticeKind.RenewalNotDeployed, 1, now, _ => false, existing, ct)) raised++;
+        }
+        return raised;
     }
 
     /// <summary>Level-1 notices still open after the gap repeat once at level 2.</summary>
@@ -321,6 +367,7 @@ public sealed class NoticeSweeper(
         NoticeKind.Expiring => WellKnownWebhookEvents.CertificateExpiring,
         NoticeKind.RenewalStalled => WellKnownWebhookEvents.RenewalStalled,
         NoticeKind.RenewalFailed => WellKnownWebhookEvents.RenewalFailed,
+        NoticeKind.RenewalNotDeployed => WellKnownWebhookEvents.RenewalNotDeployed,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

@@ -26,6 +26,12 @@ public static class AppPermissions
     /// </summary>
     public const string CertificatesCa = "certificates.ca";
 
+    /// <summary>
+    /// Reporting that a certificate the caller owns is installed at a name and address (deployment
+    /// acknowledgement). Separate so an installation agent's client needs no other permission.
+    /// </summary>
+    public const string DeploymentsReport = "deployments.report";
+
     public static readonly IReadOnlyList<string> All =
     [
         CertificatesView,
@@ -33,7 +39,8 @@ public static class AppPermissions
         CertificatesManage,
         SettingsEdit,
         PoliciesPublish,
-        CertificatesCa
+        CertificatesCa,
+        DeploymentsReport
     ];
 
     /// <summary>
@@ -48,6 +55,7 @@ public static class AppPermissions
             [CertificatesManage] = "Approve, reject, revoke, edit and delete certificate requests.",
             [SettingsEdit] = "Change CA settings, generate or import the root CA, manage templates, policy drafts, webhooks, secret storage and the CRL base.",
             [PoliciesPublish] = "Put issuance policies into force: publish drafts, link templates to policies, and change the ACME/EST template keys.",
-            [CertificatesCa] = "Request and approve certificates that can sign other certificates, such as subordinate CAs."
+            [CertificatesCa] = "Request and approve certificates that can sign other certificates, such as subordinate CAs.",
+            [DeploymentsReport] = "Report that a certificate you own is installed at a name and address (deployment acknowledgement); meant for installation agents."
         };
 }

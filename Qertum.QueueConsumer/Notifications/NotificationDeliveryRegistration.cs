@@ -14,6 +14,12 @@ internal static class NotificationDeliveryRegistration
             .ConfigurePrimaryHttpMessageHandler(sp => WebhookDestinationHttpHandler.Create(
                 sp.GetRequiredService<IWebhookDnsResolver>(), sp.GetRequiredService<IWebhookSocketConnector>()));
         services.AddSingleton<INotificationSender>(sp => sp.GetRequiredService<WebhookSender>());
+        // No HttpClient request logging: it writes the full URL, and a Slack webhook's path is its token.
+        services.AddHttpClient<SlackSender>()
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(sp => WebhookDestinationHttpHandler.Create(
+                sp.GetRequiredService<IWebhookDnsResolver>(), sp.GetRequiredService<IWebhookSocketConnector>()));
+        services.AddSingleton<INotificationSender>(sp => sp.GetRequiredService<SlackSender>());
         services.AddSingleton<ISmtpTransport, MailKitSmtpTransport>();
         services.AddSingleton<INotificationSender, EmailSender>();
         services.AddHostedService<SmtpConfigurationCheck>();

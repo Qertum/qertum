@@ -19,6 +19,9 @@ public sealed class ApprovalSweeperTests
 
     private DateTime Now => _clock.GetUtcNow().UtcDateTime;
 
+    private Qertum.Services.DataSubjects.DataSubjectErasures NewErasures(CertificateRequestDbContext context) =>
+        new(context, new Qertum.Services.DataSubjects.DataSubjectService(context, _clock), _audit, Options.Create(new ApprovalOptions()), _clock);
+
     private ApprovalSweeper NewSweeper() => new(_database.CreateContext(), Options.Create(new ApprovalOptions()), _audit, _webhooks, _clock);
 
     private async Task<ApprovalRequestId> SeedAsync(ApprovalStatus status, DateTime requestedAt, DateTime? grantUntil = null)
@@ -95,12 +98,29 @@ public sealed class ApprovalSweeperTests
     public async Task TheJob_ReportsItsCounts_AndRunsHourly()
     {
         await SeedAsync(ApprovalStatus.Pending, Now.AddHours(-25));
-        var handler = new ApprovalRetentionJobHandler(NewSweeper());
+        await using var context = _database.CreateContext();
+        var handler = new ApprovalRetentionJobHandler(NewSweeper(), NewErasures(context));
 
         var result = await handler.HandleAsync(new BackgroundJob(), Ct);
 
-        Assert.Equal("expired=1, deleted=0", result);
+        Assert.Equal("expired=1, deleted=0, erasuresExpired=0, erasuresDeleted=0", result);
         Assert.Equal(WellKnownJobTypes.ApprovalRetention, ApprovalRetentionJobHandler.Schedule.JobType);
         Assert.Equal(TimeSpan.FromHours(1), ApprovalRetentionJobHandler.Schedule.Interval);
+    }
+
+    [Fact]
+    public async Task TheJob_AlsoExpiresStaleDataSubjectErasures()
+    {
+        await using (var db = _database.CreateContext())
+        {
+            db.DataSubjectErasures.Add(new DataSubjectErasure { QueryJson = "{}", Status = DataSubjectErasureStatus.Pending, CreatedAtUtc = Now.AddHours(-25) });
+            await db.SaveChangesAsync(Ct);
+        }
+        await using var context = _database.CreateContext();
+        var handler = new ApprovalRetentionJobHandler(NewSweeper(), NewErasures(context));
+
+        var result = await handler.HandleAsync(new BackgroundJob(), Ct);
+
+        Assert.Equal("expired=0, deleted=0, erasuresExpired=1, erasuresDeleted=0", result);
     }
 }

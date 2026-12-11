@@ -101,4 +101,13 @@ public static class WellKnownJobTypes
 
     /// <summary>Send an <c>AuditCheckpoint</c> webhook with the head of every audit hash chain.</summary>
     public const string AuditCheckpoint = "AuditCheckpoint";
+
+    /// <summary>Ask the release feed whether a newer Qertum release exists (only while the update check is on).</summary>
+    public const string UpdateCheck = "UpdateCheck";
+
+    /// <summary>Queue an <see cref="EndpointProbe"/> job for each certificate due for a probe (only while probing is on).</summary>
+    public const string EndpointProbeSchedule = "EndpointProbeSchedule";
+
+    /// <summary>Probe the endpoints of one certificate request (payload <c>{"requestId": "..."}</c>).</summary>
+    public const string EndpointProbe = "EndpointProbe";
 }

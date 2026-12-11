@@ -18,6 +18,9 @@ x-qertum-service: &qertum-service
     QERTUM_HOST: ${QERTUM_HOST:?set QERTUM_HOST to the host name or IP clients use}
     QERTUM_SCHEME: ${QERTUM_SCHEME:-http}
     QERTUM_TRUSTED_PROXIES: ${QERTUM_TRUSTED_PROXIES:-}
+    # Optional tenant name on the dashboard, and an absolute http(s) link for it. Empty shows nothing.
+    QERTUM_TENANT_NAME: ${QERTUM_TENANT_NAME:-}
+    QERTUM_TENANT_NAME_LINK: ${QERTUM_TENANT_NAME_LINK:-}
     QERTUM_ALLOW_INSECURE_HTTP: ${QERTUM_ALLOW_INSECURE_HTTP:-false}
     WEB_PORT: ${WEB_PORT:-8080}
     IDENTITY_PORT: ${IDENTITY_PORT:-8081}
@@ -25,6 +28,12 @@ x-qertum-service: &qertum-service
     ACME_PORT: ${ACME_PORT:-8083}
     EST_PORT: ${EST_PORT:-8084}
     ACME_SCHEME: ${ACME_SCHEME:-http}
+    # Metrics to Prometheus 3.x with its OTLP receiver on (Prometheus-Metrics wiki page): set both in
+    # .env, e.g. OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://prometheus:9090/api/v1/otlp/v1/metrics and,
+    # for a receiver behind basic auth, OTEL_EXPORTER_OTLP_METRICS_HEADERS=Authorization=Basic <base64>.
+    # Empty means off. Leave OTEL_SERVICE_NAME unset: every container reports its own service name.
+    OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}"
+    OTEL_EXPORTER_OTLP_METRICS_HEADERS: "${OTEL_EXPORTER_OTLP_METRICS_HEADERS:-}"
   # LocalTpm key custody: add -f docker-compose.tpm.yml to pass the TPM device and its group to
   # every container (see README); nothing is passed by default.
   networks: [qertum]
@@ -42,7 +51,7 @@ services:
     networks: [qertum]
 
   cache:
-    image: valkey/valkey:9.1@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+    image: valkey/valkey:9.1@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e
     container_name: qertum-cache
     restart: unless-stopped
     # Regenerable cache (CRL, ACME nonces): no persistence, internal network only, never published.

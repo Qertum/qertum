@@ -34,6 +34,10 @@ builder.Services.Configure<RoleRevalidationOptions>(builder.Configuration.GetSec
 builder.Services.AddSingleton<IdentityAuthority>();
 builder.Services.AddOptions<AutomationOptions>().BindConfiguration(AutomationOptions.SectionName)
     .Validate(AutomationOptions.IsValid, "Automation:ApiUrl must be empty or an absolute http(s) URL.").ValidateOnStart();
+builder.Services.AddOptions<TenantOptions>().BindConfiguration(TenantOptions.SectionName)
+    .Validate(o => TenantOptions.Problem(o) is null,
+        "Tenant:Name must be at most 100 characters without control characters, and Tenant:Link empty or an absolute http(s) URL of at most 500 characters.")
+    .ValidateOnStart();
 builder.Services.AddCascadingAuthenticationState();
 
 var identityServiceUrl = builder.Configuration.ResolveIdentityServiceAuthority();

@@ -173,6 +173,24 @@ public interface ICertificateRequestService
     /// </summary>
     Task<CaSettings> SetTwoPersonApprovalAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Turns the optional update check on or off. Audited as <c>UpdateCheckChanged</c>; a no-op writes nothing.
+    /// Callers must have checked the admin role.
+    /// </summary>
+    Task<CaSettings> SetUpdateCheckAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Turns recording of the EST enrolling device's address on or off. Audited as <c>EstPeerRecordingChanged</c>; a
+    /// no-op writes nothing. Turning it off deletes nothing already recorded. Callers must have checked the admin role.
+    /// </summary>
+    Task<CaSettings> SetEstPeerRecordingAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces the endpoint probe settings (validated by the caller). Audited as <c>ProbeSettingsChanged</c> with the
+    /// old and new lists; the webhook event carries only the switch and the counts. A no-op writes nothing.
+    /// </summary>
+    Task<ProbeSettingsResponse> SetProbeSettingsAsync(ProbeSettingsRequest request, string performedBy, CancellationToken cancellationToken = default);
+
     Task<CaSettings> SetupOrUpdateSettingsAsync(CaSettings settings, string performedBy, CancellationToken cancellationToken = default);
 
     /// <summary>

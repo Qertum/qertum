@@ -30,7 +30,7 @@
 
 .ob-icon-brand {
     background: var(--accent-purple-glow);
-    color: var(--accent-purple);
+    color: var(--text-muted);
     box-shadow: 0 0 20px var(--accent-purple-glow);
 }
 
@@ -101,7 +101,7 @@
 
 /* ---- Required asterisk ---- */
 .ob-required {
-    color: var(--accent-rose);
+    color: var(--text-error);
     font-size: 0.875rem;
 }
 

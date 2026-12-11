@@ -22,6 +22,18 @@ public sealed class CertificateDashboardSummary
     /// <summary>Certificates that have been issued (including revoked and expired).</summary>
     public int IssuedCount { get; init; }
 
+    /// <summary>
+    /// Issued, unexpired certificates seen deployed: a probe saw them served or an installation agent reported them.
+    /// A subset of the issued certificates; it does not change <see cref="IssuedCount"/>.
+    /// </summary>
+    public int DeployedCount { get; init; }
+
+    /// <summary>
+    /// Issued, unexpired renewals not seen deployed whose predecessor was seen deployed: renewals someone still has to
+    /// install (or report).
+    /// </summary>
+    public int UnconfirmedRenewalDeploymentCount { get; init; }
+
     // ── Certificate Validity ──
 
     /// <summary>Issued certificates that are currently valid (more than 30 days until expiry, not revoked).</summary>

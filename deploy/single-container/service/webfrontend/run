@@ -3,4 +3,6 @@
 exec 2>&1
 cd /app/webfrontend
 export ASPNETCORE_URLS="http://0.0.0.0:8080"
+# One environment feeds every process here: each sets its own OpenTelemetry name, or Prometheus would merge them.
+export OTEL_SERVICE_NAME="webfrontend"
 exec dotnet /app/webfrontend/Qertum.Web.dll

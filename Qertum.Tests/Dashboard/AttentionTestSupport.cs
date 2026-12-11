@@ -35,9 +35,9 @@ internal sealed class AttentionTestDb : IAsyncDisposable
     }
 
     public IAttentionService CreateService(TimeProvider time, ICertificateGenerator? generator = null,
-        Qertum.Services.Recovery.IRecoveryStatusService? recovery = null) =>
+        Qertum.Services.Recovery.IRecoveryStatusService? recovery = null, ServerVersionResponse? runningVersion = null) =>
         new AttentionService(Db, generator ?? StubCertificateGenerator.Returning(new CaStatusResponse()),
-            time, NullLogger<AttentionService>.Instance, recovery: recovery);
+            time, NullLogger<AttentionService>.Instance, recovery: recovery, runningVersion: runningVersion);
 
     public async ValueTask DisposeAsync()
     {

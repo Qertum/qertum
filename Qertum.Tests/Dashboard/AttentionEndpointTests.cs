@@ -70,7 +70,7 @@ public sealed class AttentionEndpointTests
             [AttentionKind.FailedWebhookDeliveries, AttentionKind.DeltaCrlBase, AttentionKind.CaExpiry,
              AttentionKind.IssuerExpiring, AttentionKind.RootCrlExpiring, AttentionKind.IssuerArchivable, AttentionKind.IssuerRevoked,
              AttentionKind.PqcExceptionExpiring, AttentionKind.RecoveryStatus,
-             AttentionKind.ApprovalsWaiting /* administrators only */],
+             AttentionKind.ApprovalsWaiting /* administrators only */, AttentionKind.UpdateAvailable],
             report.WithheldKinds);
         // Enums travel by name, not number.
         Assert.Contains("\"AgingApprovals\"", json);

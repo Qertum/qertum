@@ -1,0 +1,17 @@
+@using Microsoft.Extensions.Options
+@inject IOptions<TenantOptions> Tenant
+
+@* Nothing at all when no tenant name is configured: the dashboard looks as it does without the variables. *@
+@if (Tenant.Value.DisplayName is { } name)
+{
+    <div class="tenant-name" data-test="tenant-name">
+        @if (Tenant.Value.DisplayLink is { } link)
+        {
+            <a class="tenant-name-value" href="@link" target="_blank" rel="noopener noreferrer">@name</a>
+        }
+        else
+        {
+            <span class="tenant-name-value">@name</span>
+        }
+    </div>
+}

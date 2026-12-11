@@ -35,10 +35,19 @@ services:
       QERTUM_HOST: "${QERTUM_HOST:-localhost}"
       QERTUM_PUBLIC_SCHEME: "${QERTUM_PUBLIC_SCHEME:-http}"
       QERTUM_TRUSTED_PROXIES: "${QERTUM_TRUSTED_PROXIES:-}"
+      # Optional tenant name on the dashboard, and an absolute http(s) link for it. Empty shows nothing.
+      QERTUM_TENANT_NAME: "${QERTUM_TENANT_NAME:-}"
+      QERTUM_TENANT_NAME_LINK: "${QERTUM_TENANT_NAME_LINK:-}"
       # Advertised web port for OIDC redirect registration. The web app still LISTENS
       # on 8080 inside the container, so this MUST equal the host port mapped to 8080.
       WEB_PORT: "8090"
       # ASPNETCORE_ENVIRONMENT defaults to Production inside the image.
+      # Metrics to Prometheus 3.x with its OTLP receiver on (Prometheus-Metrics wiki page): set both in
+      # .env, e.g. OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://prometheus:9090/api/v1/otlp/v1/metrics and,
+      # for a receiver behind basic auth, OTEL_EXPORTER_OTLP_METRICS_HEADERS=Authorization=Basic <base64>.
+      # Empty means off. Each process inside reports its own service name.
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}"
+      OTEL_EXPORTER_OTLP_METRICS_HEADERS: "${OTEL_EXPORTER_OTLP_METRICS_HEADERS:-}"
     ports:
       - "${QERTUM_BIND_ADDRESS:-127.0.0.1}:8090:8080"   # Web UI   (host 8090 -> container 8080)
       - "${QERTUM_BIND_ADDRESS:-127.0.0.1}:8081:8081"   # Identity (OIDC)

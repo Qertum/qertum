@@ -1,0 +1,293 @@
+@page "/map"
+@attribute [Authorize(Policy = AppPermissions.CertificatesView)]
+@using System.Globalization
+@inject CertificateRequestsApiClient CertificateRequestsApiClient
+@inject NavigationManager NavigationManager
+
+<PageTitle>Deployment map — Qertum</PageTitle>
+
+<PageHeader>
+    <Heading>Deployment <em>Map</em></Heading>
+    <Subtitle>Where issued certificates were seen or probed: at your sites, or at the city the embedded geolocation database gives a public address. The table under the map holds the same places.</Subtitle>
+</PageHeader>
+
+<div class="list-toolbar">
+    <div class="filter-chips">
+        @foreach (var f in StateFilters)
+        {
+            <button type="button" class="filter-chip @(stateFilter == f.State ? "active" : "")"
+                    data-test="chip-@(f.State?.ToString() ?? "All")" @onclick="() => SelectState(f.State)">@f.Label</button>
+        }
+    </div>
+    <div class="list-toolbar-spacer"></div>
+    @if (issuers.Count > 0)
+    {
+        <select class="form-select map-filter" aria-label="Issuer" data-test="filter-issuer" value="@IssuerParam" @onchange="e => Navigate(issuer: (string?)e.Value)">
+            <option value="">All issuers</option>
+            @foreach (var i in issuers)
+            {
+                <option value="@i.Id.Value">@i.Name</option>
+            }
+        </select>
+    }
+    @if (templates.Count > 0)
+    {
+        <select class="form-select map-filter" aria-label="Template" data-test="filter-template" value="@TemplateParam" @onchange="e => Navigate(template: (string?)e.Value)">
+            <option value="">All templates</option>
+            @foreach (var t in templates)
+            {
+                <option value="@t.TypeKey">@t.Name</option>
+            }
+        </select>
+    }
+    <input class="form-control map-filter" placeholder="Owner team" aria-label="Owner team" data-test="filter-owner-team"
+           value="@OwnerTeamParam" @onchange="e => Navigate(ownerTeam: (string?)e.Value)" />
+</div>
+
+@if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <div class="alert alert-danger" role="alert" data-test="map-error">@loadError</div>
+}
+else if (map is null)
+{
+    <LoadingState Text="Loading the map…" />
+}
+else
+{
+    <div class="recent-table-section animate-in map-section">
+        <svg class="world-map" viewBox="0 8 1000 412" role="group" aria-label="World map of certificate deployments">
+            <image href="maps/world-110m.svg" x="0" y="0" width="1000" height="500" aria-hidden="true" />
+            @foreach (var p in map.Points.OrderByDescending(p => p.CertificateCount))
+            {
+                var point = p;
+                <circle class="map-point map-point-@StateClass(point.State) @(selected == point ? "selected" : "")"
+                        cx="@X(point.Location.Longitude)" cy="@Y(point.Location.Latitude)" r="@Radius(point.CertificateCount)"
+                        tabindex="0" role="button" aria-label="@Label(point)" data-test="map-point"
+                        @onclick="() => Select(point)" @onkeydown="e => OnKey(e, point)">
+                    <title>@Label(point)</title>
+                </circle>
+            }
+        </svg>
+
+        <div class="map-legend" aria-hidden="true">
+            @foreach (var s in Enum.GetValues<DeploymentMapState>().Reverse())
+            {
+                <span class="map-legend-item"><span class="map-swatch map-point-@StateClass(s)"></span>@StateText(s)</span>
+            }
+        </div>
+
+        @if (map.Points.Count == 0)
+        {
+            <EmptyState Icon="bi-globe" Title="Nothing placed yet"
+                        Message="No issued certificate has an address a site or the geolocation database places. Probing, sites and deployment reports add places." />
+        }
+        @if (map.UnlocatedCertificates > 0)
+        {
+            <p class="text-muted map-note" data-test="map-unlocated">
+                @map.UnlocatedCertificates certificates were seen only at addresses that no site holds and geolocation does not place (private addresses are never looked up). Add a site for those networks to show them.
+            </p>
+        }
+        <p class="text-muted map-note" data-test="map-attribution">
+            @if (map.Geolocation.Available)
+            {
+                @map.Geolocation.Attribution
+                @(" ")<a href="@map.Geolocation.LicenseUrl" target="_blank" rel="noopener noreferrer">Licence</a>@(".")
+                @if (map.Geolocation.DatabaseBuildDateUtc is { } built)
+                {
+                    @($" Data from {built.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.")
+                }
+            }
+            else
+            {
+                @("Geolocation is off in this installation: only sites are placed.")
+            }
+            @(" City-level locations are approximate; cloud addresses show the provider's region. Map outline: Natural Earth (public domain).")
+        </p>
+    </div>
+
+    @if (selected is not null)
+    {
+        <div class="recent-table-section map-selected" data-test="map-selected">
+            <h2 class="map-selected-title">@Place(selected) <span class="text-muted">· @selected.CertificateCount certificates</span></h2>
+            <ul class="map-certificate-list">
+                @foreach (var c in selected.Certificates)
+                {
+                    <li data-test="map-point-certificate">
+                        <a href="certificates/@c.Id.Value">@c.CommonName</a>
+                        <span class="badge @BadgeClass(c.State)">@StateText(c.State)</span>
+                    </li>
+                }
+            </ul>
+            @if (selected.CertificateCount > selected.Certificates.Count)
+            {
+                <p class="text-muted">Showing @selected.Certificates.Count of @selected.CertificateCount.</p>
+            }
+        </div>
+    }
+
+    @if (map.Points.Count > 0)
+    {
+        <div class="recent-table-section">
+            <table class="table-dashboard" id="map-table">
+                <caption class="visually-hidden">Places on the map, the same data as the points</caption>
+                <thead>
+                    <tr>
+                        <th><button type="button" class="sort-button" data-test="sort-place" @onclick="() => SortBy(SortKey.Place)">Place@(Arrow(SortKey.Place))</button></th>
+                        <th>Located by</th>
+                        <th><button type="button" class="sort-button" data-test="sort-count" @onclick="() => SortBy(SortKey.Count)">Certificates@(Arrow(SortKey.Count))</button></th>
+                        <th>Current</th>
+                        <th>Stale</th>
+                        <th>Unreachable</th>
+                        <th>Observed</th>
+                        <th><button type="button" class="sort-button" data-test="sort-state" @onclick="() => SortBy(SortKey.State)">State@(Arrow(SortKey.State))</button></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in SortedPoints())
+                    {
+                        var point = p;
+                        <tr class="clickable-row" data-test="map-row" @onclick="() => Select(point)">
+                            <td class="td-common-name">@Place(point)</td>
+                            <td>@(point.Location.Source == LocationSource.Site ? "site" : "geolocation")</td>
+                            <td>@point.CertificateCount</td>
+                            <td>@point.Current</td>
+                            <td>@point.Stale</td>
+                            <td>@point.Unreachable</td>
+                            <td>@point.Observed</td>
+                            <td><span class="badge @BadgeClass(point.State)">@StateText(point.State)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private sealed record StateFilter(DeploymentMapState? State, string Label);
+
+    private static readonly StateFilter[] StateFilters =
+    [
+        new(null, "All"),
+        new(DeploymentMapState.Stale, "Stale"),
+        new(DeploymentMapState.Unreachable, "Unreachable"),
+        new(DeploymentMapState.Current, "Current"),
+        new(DeploymentMapState.Observed, "Observed"),
+    ];
+
+    private enum SortKey { Place, Count, State }
+
+    // Filters live in the URL so a link opens the map filtered and a refresh keeps them.
+    [SupplyParameterFromQuery(Name = "state")] public string? StateParam { get; set; }
+    [SupplyParameterFromQuery(Name = "issuerId")] public string? IssuerParam { get; set; }
+    [SupplyParameterFromQuery(Name = "template")] public string? TemplateParam { get; set; }
+    [SupplyParameterFromQuery(Name = "ownerTeam")] public string? OwnerTeamParam { get; set; }
+
+    private DeploymentMap? map;
+    private DeploymentMapPoint? selected;
+    private DeploymentMapState? stateFilter;
+    private string? loadError;
+    private IReadOnlyList<IssuerResponse> issuers = [];
+    private IReadOnlyList<CertificateTemplate> templates = [];
+    private SortKey sortKey = SortKey.Count;
+    private bool descending = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The filter lists are a convenience: without them (no permission, an error) the filter is simply not offered.
+        try { issuers = await CertificateRequestsApiClient.GetIssuersAsync(); } catch (Exception) { issuers = []; }
+        try { templates = await CertificateRequestsApiClient.GetCertificateTemplatesAsync(); } catch (Exception) { templates = []; }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        stateFilter = Enum.TryParse<DeploymentMapState>(StateParam, ignoreCase: true, out var s) && Enum.IsDefined(s) ? s : null;
+        IssuerId? issuer = Guid.TryParse(IssuerParam, out var g) ? new IssuerId(g) : null;
+        try
+        {
+            loadError = null;
+            map = await CertificateRequestsApiClient.GetDeploymentMapAsync(issuer, TemplateParam, OwnerTeamParam, stateFilter);
+            selected = null;
+        }
+        catch (Exception ex)
+        {
+            loadError = ex.WithCorrelationId($"Failed to load the map: {ex.Message}");
+        }
+    }
+
+    /// <summary>Equirectangular, the same formula that drew the outline (wwwroot/maps/world-110m.svg names it). The view shows
+    /// 87°N to 61°S (viewBox y 8 to 420): the outline has no Antarctica, so the band below holds nothing.</summary>
+    internal static string X(double longitude) => Math.Round((longitude + 180) / 360 * 1000, 1).ToString(CultureInfo.InvariantCulture);
+
+    internal static string Y(double latitude) => Math.Round((90 - latitude) / 180 * 500, 1).ToString(CultureInfo.InvariantCulture);
+
+    private static string Radius(int count) => Math.Min(4 + 2.5 * Math.Sqrt(count), 18).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Place(DeploymentMapPoint p) =>
+        p.Location.Source == LocationSource.Site || string.IsNullOrEmpty(p.Location.CountryCode)
+            ? p.Location.Name ?? "Unknown"
+            : $"{p.Location.Name}, {p.Location.CountryCode}";
+
+    private static string Label(DeploymentMapPoint p) =>
+        $"{Place(p)}: {p.CertificateCount} certificate{(p.CertificateCount == 1 ? "" : "s")}, {StateText(p.State).ToLowerInvariant()}";
+
+    private static string StateClass(DeploymentMapState s) => s.ToString().ToLowerInvariant();
+
+    private static string StateText(DeploymentMapState s) => s switch
+    {
+        DeploymentMapState.Current => "Current",
+        DeploymentMapState.Stale => "Stale",
+        DeploymentMapState.Unreachable => "Unreachable",
+        DeploymentMapState.Observed => "Observed",
+        _ => throw new ArgumentOutOfRangeException(nameof(s))
+    };
+
+    private static string BadgeClass(DeploymentMapState s) => s switch
+    {
+        DeploymentMapState.Current => "badge-success",
+        DeploymentMapState.Stale => "badge-danger",
+        DeploymentMapState.Unreachable => "badge-warning",
+        DeploymentMapState.Observed => "badge-neutral",
+        _ => throw new ArgumentOutOfRangeException(nameof(s))
+    };
+
+    private void Select(DeploymentMapPoint point) => selected = point;
+
+    private void OnKey(KeyboardEventArgs e, DeploymentMapPoint point)
+    {
+        if (e.Key is "Enter" or " ") selected = point;
+    }
+
+    private IEnumerable<DeploymentMapPoint> SortedPoints()
+    {
+        var points = map?.Points ?? [];
+        IOrderedEnumerable<DeploymentMapPoint> ordered = sortKey switch
+        {
+            SortKey.Place => points.OrderBy(Place, StringComparer.OrdinalIgnoreCase),
+            SortKey.State => points.OrderBy(p => p.State).ThenBy(p => p.CertificateCount),
+            _ => points.OrderBy(p => p.CertificateCount).ThenByDescending(Place, StringComparer.OrdinalIgnoreCase)
+        };
+        return descending ? ordered.Reverse() : ordered;
+    }
+
+    private void SortBy(SortKey key)
+    {
+        if (sortKey == key) descending = !descending;
+        else { sortKey = key; descending = key != SortKey.Place; }
+    }
+
+    private string Arrow(SortKey key) => sortKey != key ? "" : descending ? " ▼" : " ▲";
+
+    private void SelectState(DeploymentMapState? state) => Navigate(state: state?.ToString() ?? "");
+
+    private void Navigate(string? state = null, string? issuer = null, string? template = null, string? ownerTeam = null) =>
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["state"] = Blank(state ?? StateParam),
+            ["issuerId"] = Blank(issuer ?? IssuerParam),
+            ["template"] = Blank(template ?? TemplateParam),
+            ["ownerTeam"] = Blank(ownerTeam ?? OwnerTeamParam)
+        }));
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

@@ -30,7 +30,8 @@ internal sealed class AttentionService(
     ILogger<AttentionService> logger,
     Issuers.IIssuerRegistry? issuers = null,
     Recovery.IRecoveryStatusService? recovery = null,
-    Microsoft.Extensions.Options.IOptions<Approvals.ApprovalOptions>? approvalOptions = null) : IAttentionService
+    Microsoft.Extensions.Options.IOptions<Approvals.ApprovalOptions>? approvalOptions = null,
+    ServerVersionResponse? runningVersion = null) : IAttentionService
 {
     internal const int EvidenceLimit = 5;
 
@@ -58,6 +59,7 @@ internal sealed class AttentionService(
             (AttentionKind.RecoveryStatus, access.CanEditSettings, () => Task.FromResult(RecoveryStatusItem(settings, now))),
             (AttentionKind.OpenNotices, access.CanViewCertificates, () => OpenNoticesAsync(cancellationToken)),
             (AttentionKind.ApprovalsWaiting, access.IsAdmin, () => ApprovalsWaitingAsync(access.Subject, now, cancellationToken)),
+            (AttentionKind.UpdateAvailable, access.CanEditSettings, () => UpdateAvailableAsync(cancellationToken)),
         };
 
         var items = new List<AttentionItem>();
@@ -156,6 +158,30 @@ internal sealed class AttentionService(
                 }));
                 break;
         }
+    }
+
+    /// <summary>
+    /// A newer release found by the optional update check. Only UpdateAvailable is an item: a switched-off check,
+    /// a development build or an unreachable feed is a state shown on the About page, not something to act on.
+    /// </summary>
+    private async Task<AttentionItem?> UpdateAvailableAsync(CancellationToken ct)
+    {
+        if (runningVersion is null)
+            return null;
+        var info = await new UpdateCheck.UpdateCheckStateReader(db).ReadAsync(runningVersion.Version, ct);
+        if (info.State != UpdateCheckState.UpdateAvailable)
+            return null;
+
+        return new AttentionItem
+        {
+            Kind = AttentionKind.UpdateAvailable,
+            Severity = AttentionSeverity.Warning,
+            Count = 1,
+            Title = $"Qertum {info.LatestVersion} is available",
+            Explanation = $"This server runs Qertum {runningVersion.Version}. Read the release notes, then upgrade by pulling the new image; Qertum never updates itself.",
+            ActionLabel = "View release",
+            ActionHref = "/about"
+        };
     }
 
     private async Task<AttentionItem?> ApprovalsWaitingAsync(string? subject, DateTime now, CancellationToken ct)

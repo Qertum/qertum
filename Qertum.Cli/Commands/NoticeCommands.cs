@@ -11,7 +11,17 @@ internal static class NoticeCommands
     private const int PageSize = 200;
 
     private static readonly string[] Statuses = ["open", "resolved", "all"];
-    private static readonly string[] Kinds = ["expiring", "stalled", "failed"];
+    /// <summary>The notice kind a <c>--kind</c> choice names; null for all kinds.</summary>
+    internal static NoticeKind? KindOf(string? option) => option switch
+    {
+        "expiring" => NoticeKind.Expiring,
+        "stalled" => NoticeKind.RenewalStalled,
+        "failed" => NoticeKind.RenewalFailed,
+        "not-deployed" => NoticeKind.RenewalNotDeployed,
+        _ => null
+    };
+
+    private static readonly string[] Kinds = ["expiring", "stalled", "failed", "not-deployed"];
 
     public static Command Build(
         Option<string?> apiUrlOption, Option<string?> identityUrlOption, Option<string?> tokenOption, Option<string> outputOption)
@@ -32,7 +42,7 @@ internal static class NoticeCommands
         statusOption.AcceptOnlyFromAmong(Statuses);
         var kindOption = new Option<string?>("--kind")
         {
-            Description = $"Only this kind: expiring (nearing expiry, no renewal), stalled (renewal waiting for approval) or failed (renewal rejected). Choices: {string.Join(", ", Kinds)}. Default: all kinds."
+            Description = $"Only this kind: expiring (nearing expiry, no renewal), stalled (renewal waiting for approval), failed (renewal rejected) or not-deployed (renewal issued but not seen deployed while the old certificate nears expiry). Choices: {string.Join(", ", Kinds)}. Default: all kinds."
         };
         kindOption.AcceptOnlyFromAmong(Kinds);
 
@@ -55,13 +65,7 @@ internal static class NoticeCommands
                 "all" => (NoticeStatus?)null,
                 _ => NoticeStatus.Open
             };
-            var kind = result.GetValue(kindOption) switch
-            {
-                "expiring" => NoticeKind.Expiring,
-                "stalled" => NoticeKind.RenewalStalled,
-                "failed" => NoticeKind.RenewalFailed,
-                _ => (NoticeKind?)null
-            };
+            var kind = KindOf(result.GetValue(kindOption));
             var json = result.GetValue(outputOption) == "json";
             return await CliApi.RunAsync(() => RunListAsync(CliApi.CreateClient(session), status, kind, json, Console.Out, Console.Error, ct));
         });

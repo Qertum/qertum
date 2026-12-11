@@ -32,7 +32,7 @@ internal static class NotificationEndpointMappings
             HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
             CancellationToken cancellationToken) =>
         {
-            if (await ValidateAsync(request, validator, destinations, cancellationToken) is { } refused)
+            if (await ValidateAsync(request, validator, destinations, new HashSet<Guid>(), cancellationToken) is { } refused)
                 return refused;
 
             var created = await notifications.CreateAsync(request, claimsMapper.GetName(httpContext.User), cancellationToken);
@@ -49,16 +49,17 @@ internal static class NotificationEndpointMappings
             HttpContext httpContext, IIdentityClaimsMapper claimsMapper,
             CancellationToken cancellationToken) =>
         {
-            if (await ValidateAsync(request, validator, destinations, cancellationToken) is { } refused)
+            var key = new NotificationSubscriptionId(id);
+            var existing = await notifications.GetByIdAsync(key, cancellationToken);
+            if (existing is null) return ApiProblem.NotFound();
+            var storedSlack = existing.Targets.OfType<SlackTarget>().Select(t => t.Id.Value).ToHashSet();
+            if (await ValidateAsync(request, validator, destinations, storedSlack, cancellationToken) is { } refused)
                 return refused;
 
-            var key = new NotificationSubscriptionId(id);
             if (request.Targets is null)
             {
                 // Fields only: the stored targets must still fit the (possibly new) family, e.g. no certificate
                 // contact outside Notice, no placeholder the family does not carry.
-                var existing = await notifications.GetByIdAsync(key, cancellationToken);
-                if (existing is null) return ApiProblem.NotFound();
                 var errors = new Dictionary<string, string[]>();
                 for (var i = 0; i < existing.Targets.Count; i++)
                 {
@@ -94,6 +95,8 @@ internal static class NotificationEndpointMappings
             if (subscription is null) return ApiProblem.NotFound();
             if (subscription.Targets.Count >= SaveNotificationSubscriptionRequestValidator.MaxTargets)
                 return ApiProblem.BadRequest($"A subscription has at most {SaveNotificationSubscriptionRequestValidator.MaxTargets} targets.");
+            if (request is SaveSlackTargetRequest { Url: null })
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Url"] = [SlackUrlRequired] });
             if (await ValidateTargetAsync(request, subscription.Family, channels, destinations, cancellationToken) is { } refused)
                 return refused;
 
@@ -119,6 +122,9 @@ internal static class NotificationEndpointMappings
             if (subscription is null || target is null) return ApiProblem.NotFound();
             if (request.Channel is { } channel && channel != target.Channel)
                 return ApiProblem.BadRequest("A target's channel cannot change; remove it and add another.");
+            // The route names the target, so a Slack body without id or URL means "keep the URL", not "new target".
+            if (request is SaveSlackTargetRequest { Id: null } slack)
+                request = new SaveSlackTargetRequest { Id = targetId, Url = slack.Url, IsEnabled = slack.IsEnabled };
             if (await ValidateTargetAsync(request, subscription.Family, channels, destinations, cancellationToken) is { } refused)
                 return refused;
 
@@ -164,9 +170,21 @@ internal static class NotificationEndpointMappings
         return v1;
     }
 
+    private const string SlackUrlRequired = "A Slack target needs its incoming-webhook URL.";
+
+    /// <summary>
+    /// The destination policy refusal for a Slack URL names the origin to allow, never the URL (it is the credential).
+    /// </summary>
+    private const string SlackNotAllowed =
+        "The webhook destination policy does not allow Slack: add a rule for https://hooks.slack.com (port 443).";
+
+    /// <param name="storedSlack">
+    /// Ids of the subscription's stored Slack targets: only those may leave the URL out (null keeps it). Any other Slack
+    /// target in the list is new and needs one.
+    /// </param>
     private static async Task<IResult?> ValidateAsync(SaveNotificationSubscriptionRequest request,
         IValidator<SaveNotificationSubscriptionRequest> validator, IWebhookDestinationPolicyService destinations,
-        CancellationToken cancellationToken)
+        IReadOnlySet<Guid> storedSlack, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -178,9 +196,18 @@ internal static class NotificationEndpointMappings
         var targets = request.Targets ?? [];
         for (var i = 0; i < targets.Count; i++)
         {
-            if (targets[i] is SaveWebhookTargetRequest webhook &&
-                !destinations.CanSaveUrl(policy, webhook.Url, out var destinationError))
-                errors[$"Targets[{i}].Url"] = [destinationError!];
+            switch (targets[i])
+            {
+                case SaveWebhookTargetRequest webhook when !destinations.CanSaveUrl(policy, webhook.Url, out var destinationError):
+                    errors[$"Targets[{i}].Url"] = [destinationError!];
+                    break;
+                case SaveSlackTargetRequest { Url: null } slack when slack.Id is not { } known || !storedSlack.Contains(known):
+                    errors[$"Targets[{i}].Url"] = [SlackUrlRequired];
+                    break;
+                case SaveSlackTargetRequest { Url: { } url } when !destinations.CanSaveUrl(policy, url, out _):
+                    errors[$"Targets[{i}].Url"] = [SlackNotAllowed];
+                    break;
+            }
         }
 
         return errors.Count == 0 ? null : Results.ValidationProblem(errors);
@@ -200,6 +227,12 @@ internal static class NotificationEndpointMappings
             if (!destinations.CanSaveUrl(policy, webhook.Url, out var destinationError))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["Url"] = [destinationError!] });
         }
+        else if (request is SaveSlackTargetRequest { Url: { } url })
+        {
+            var policy = await destinations.GetEffectiveAsync(cancellationToken);
+            if (!destinations.CanSaveUrl(policy, url, out _))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Url"] = [SlackNotAllowed] });
+        }
 
         return null;
     }
@@ -212,6 +245,7 @@ internal static class NotificationEndpointMappings
         {
             Id = email.Id.Value, Recipients = email.Recipients, IncludeCertificateContact = email.IncludeCertificateContact, IsEnabled = email.IsEnabled
         },
+        SlackTarget slack => new SaveSlackTargetRequest { Id = slack.Id.Value, IsEnabled = slack.IsEnabled },
         _ => new SaveNotificationTargetRequest { Id = target.Id.Value, IsEnabled = target.IsEnabled }
     };
 }

@@ -703,6 +703,8 @@ public sealed class CertificateRequestService(
         existingRequest.PqcCertificatePem = generatedData.PqcCertificatePem;
         existingRequest.PqcPrivateKeyPem = generatedData.PqcPrivateKeyPem;
         existingRequest.IssuerId = generatedData.IssuerId;
+        // What the endpoint probe matches served certificates against; saved with the issuance.
+        Deployment.Probe.CertificateMatchData.Fill(existingRequest, dbContext);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -929,6 +931,8 @@ public sealed class CertificateRequestService(
             RenewedFromId = existing.Id,
             // The renewal starts with its own copy (EF refuses one complex-type instance on two rows).
             Metadata = existing.Metadata with { },
+            // The owner's "never probe" follows the certificate to its renewal.
+            ProbeExcluded = existing.ProbeExcluded,
             CreatedAtUtc = _clock.GetUtcNow().UtcDateTime,
             UpdatedAtUtc = _clock.GetUtcNow().UtcDateTime
         };
@@ -1141,6 +1145,12 @@ public sealed class CertificateRequestService(
 
         // Notes belong to the request and go with it (no foreign key: SQLite cascades only with foreign keys on).
         await dbContext.CertificateNotes.Where(n => n.RequestId == id).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.DeploymentObservations.Where(o => o.CertificateRequestId == id).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.ProbeStateChanges
+            .Where(c => dbContext.ProbeTargets.Any(t => t.Id == c.ProbeTargetId && t.CertificateRequestId == id))
+            .ExecuteDeleteAsync(cancellationToken);
+        await dbContext.ProbeTargets.Where(t => t.CertificateRequestId == id).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.CertificateNames.Where(n => n.CertificateRequestId == id).ExecuteDeleteAsync(cancellationToken);
 
         await auditLog.LogAsync("Deleted", performedBy, (Guid)id, existingRequest.CommonName,
             cancellationToken: cancellationToken);
@@ -1178,6 +1188,13 @@ public sealed class CertificateRequestService(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Deployment is evidence (probe or acknowledgement), counted apart so the counts above keep their meaning.
+        var evidence = Deployment.DeploymentEvidence.Rows(dbContext).Select(o => o.CertificateRequestId);
+        var live = dbContext.CertificateRequests.Where(r => r.Status == CertificateRequestStatus.Issued && r.ValidTo > now);
+        var deployedCount = await live.CountAsync(r => evidence.Contains(r.Id), cancellationToken);
+        var unconfirmedRenewals = await live.CountAsync(r => r.RenewedFromId != null && !evidence.Contains(r.Id)
+                                                             && evidence.Contains(r.RenewedFromId.Value), cancellationToken);
+
         var recentRequests = await WithoutPrivateKeys(
                 dbContext.CertificateRequests.OrderByDescending(r => r.UpdatedAtUtc))
             .Take(10)
@@ -1195,6 +1212,8 @@ public sealed class CertificateRequestService(
             ExpiringSoonCount = counts?.ExpiringSoonCount ?? 0,
             ExpiredCount      = counts?.ExpiredCount ?? 0,
             RevokedCount      = counts?.RevokedCount ?? 0,
+            DeployedCount     = deployedCount,
+            UnconfirmedRenewalDeploymentCount = unconfirmedRenewals,
             RecentRequests    = recentRequests
         };
     }
@@ -1317,6 +1336,96 @@ public sealed class CertificateRequestService(
         return existing;
     }
 
+    public async Task<CaSettings> SetUpdateCheckAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default)
+    {
+        var existing = await GetSettingsAsync(cancellationToken);
+        var previous = existing.CheckForUpdates;
+        if (previous == enabled) return existing;
+
+        existing.CheckForUpdates = enabled;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditLog.LogAsync(WellKnownWebhookEvents.UpdateCheckChanged, performedBy,
+            detail: $"Update check: {(previous ? "on" : "off")} -> {(enabled ? "on" : "off")}",
+            cancellationToken: cancellationToken);
+        await webhookService.EnqueueEventAsync(new WebhookEvent(
+            WellKnownWebhookEvents.UpdateCheckChanged, PerformedBy: performedBy,
+            Fields: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["updateCheck"] = enabled ? "on" : "off"
+            }), cancellationToken);
+        return existing;
+    }
+
+    public async Task<CaSettings> SetEstPeerRecordingAsync(bool enabled, string performedBy, CancellationToken cancellationToken = default)
+    {
+        var existing = await GetSettingsAsync(cancellationToken);
+        var previous = existing.RecordEstPeerAddresses;
+        if (previous == enabled) return existing;
+
+        existing.RecordEstPeerAddresses = enabled;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await auditLog.LogAsync(WellKnownWebhookEvents.EstPeerRecordingChanged, performedBy,
+            detail: $"EST peer recording: {(previous ? "on" : "off")} -> {(enabled ? "on" : "off")}",
+            cancellationToken: cancellationToken);
+        await webhookService.EnqueueEventAsync(new WebhookEvent(
+            WellKnownWebhookEvents.EstPeerRecordingChanged, PerformedBy: performedBy,
+            Fields: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["estPeerRecording"] = enabled ? "on" : "off"
+            }), cancellationToken);
+        return existing;
+    }
+
+    public async Task<ProbeSettingsResponse> SetProbeSettingsAsync(ProbeSettingsRequest request, string performedBy, CancellationToken cancellationToken = default)
+    {
+        var existing = await GetSettingsAsync(cancellationToken);
+        var before = ProbeSettingsView(existing);
+        var networks = (request.AllowedNetworks ?? []).Select(n => n.Trim()).ToList();
+        var names = (request.AllowedNames ?? []).Select(n => n.Trim()).ToList();
+        var ports = request.Ports is { Count: > 0 } p ? p : [.. Deployment.Probe.ProbeSettings.DefaultPorts];
+        var after = new ProbeSettingsResponse(request.Enabled!.Value, networks, names, ports);
+        if (before.Enabled == after.Enabled && before.AllowedNetworks.SequenceEqual(after.AllowedNetworks)
+            && before.AllowedNames.SequenceEqual(after.AllowedNames) && before.Ports.SequenceEqual(after.Ports))
+            return before;
+
+        existing.ProbeEnabled = after.Enabled;
+        existing.ProbeAllowedNetworksJson = System.Text.Json.JsonSerializer.Serialize(networks);
+        existing.ProbeAllowedNamesJson = System.Text.Json.JsonSerializer.Serialize(names);
+        existing.ProbePortsJson = System.Text.Json.JsonSerializer.Serialize(ports);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        static string List<T>(IEnumerable<T> values) => values.Any() ? string.Join(", ", values) : "(none)";
+        await auditLog.LogAsync(WellKnownWebhookEvents.ProbeSettingsChanged, performedBy,
+            detail: $"probing: {(before.Enabled ? "on" : "off")} -> {(after.Enabled ? "on" : "off")}; " +
+                    $"networks: {List(before.AllowedNetworks)} -> {List(after.AllowedNetworks)}; " +
+                    $"names: {List(before.AllowedNames)} -> {List(after.AllowedNames)}; " +
+                    $"ports: {List(before.Ports)} -> {List(after.Ports)}",
+            cancellationToken: cancellationToken);
+        // The lists are internal topology: the event carries only the switch and the counts.
+        await webhookService.EnqueueEventAsync(new WebhookEvent(
+            WellKnownWebhookEvents.ProbeSettingsChanged, PerformedBy: performedBy,
+            Fields: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["enabled"] = after.Enabled ? "on" : "off",
+                ["networkCount"] = networks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["nameCount"] = names.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["portCount"] = ports.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            }), cancellationToken);
+        return after;
+    }
+
+    /// <summary>The stored probe settings as the API shows them.</summary>
+    public static ProbeSettingsResponse ProbeSettingsView(CaSettings settings)
+    {
+        var ports = Deployment.Probe.ProbeSettings.Ints(settings.ProbePortsJson);
+        return new ProbeSettingsResponse(settings.ProbeEnabled,
+            Deployment.Probe.ProbeSettings.Strings(settings.ProbeAllowedNetworksJson),
+            Deployment.Probe.ProbeSettings.Strings(settings.ProbeAllowedNamesJson),
+            ports.Count == 0 ? [.. Deployment.Probe.ProbeSettings.DefaultPorts] : ports);
+    }
+
     public async Task<CaSettings> SetupOrUpdateSettingsAsync(CaSettings settings, string performedBy, CancellationToken cancellationToken = default)
     {
         var existing = await dbContext.Settings.SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
@@ -1334,6 +1443,13 @@ public sealed class CertificateRequestService(
             settings.BaseCrlThisUpdateUtc = defaults.BaseCrlThisUpdateUtc;
             settings.RequireIndependentCaApproval = true;
             settings.RequireTwoPersonApproval = false; // owned by PUT /v1/settings/two-person-approval (admin only)
+            settings.CheckForUpdates = false; // owned by PUT /v1/settings/update-check (admin only)
+            settings.RecordEstPeerAddresses = true; // owned by PUT /v1/settings/est-peer-recording (admin only)
+            // Owned by PUT /v1/settings/probe (admin only): off, nothing listed, port 443.
+            settings.ProbeEnabled = false;
+            settings.ProbeAllowedNetworksJson = null;
+            settings.ProbeAllowedNamesJson = null;
+            settings.ProbePortsJson = new CaSettings().ProbePortsJson;
             settings.IssuerStrengthMode = IssuerStrengthMode.Warn; // owned by PUT /v1/settings/issuer-strength (admin only)
             settings.RevokedIssuerMode = RevokedIssuerMode.HardStop; // owned by PUT /v1/settings/revoked-issuer (admin only)
             dbContext.Settings.Add(settings);
@@ -1355,6 +1471,12 @@ public sealed class CertificateRequestService(
             settings.PqcStage = existing.PqcStage;
             settings.RequireIndependentCaApproval = existing.RequireIndependentCaApproval; // owned by PUT /v1/settings/ca-approval (admin only)
             settings.RequireTwoPersonApproval = existing.RequireTwoPersonApproval; // owned by PUT /v1/settings/two-person-approval (admin only)
+            settings.CheckForUpdates = existing.CheckForUpdates; // owned by PUT /v1/settings/update-check (admin only)
+            settings.RecordEstPeerAddresses = existing.RecordEstPeerAddresses; // owned by PUT /v1/settings/est-peer-recording (admin only)
+            settings.ProbeEnabled = existing.ProbeEnabled; // the four probe fields: owned by PUT /v1/settings/probe (admin only)
+            settings.ProbeAllowedNetworksJson = existing.ProbeAllowedNetworksJson;
+            settings.ProbeAllowedNamesJson = existing.ProbeAllowedNamesJson;
+            settings.ProbePortsJson = existing.ProbePortsJson;
             settings.IssuerStrengthMode = existing.IssuerStrengthMode; // owned by PUT /v1/settings/issuer-strength (admin only)
             settings.RevokedIssuerMode = existing.RevokedIssuerMode; // owned by PUT /v1/settings/revoked-issuer (admin only)
             dbContext.Entry(existing).CurrentValues.SetValues(settings);

@@ -3,4 +3,6 @@
 exec 2>&1
 cd /app/apiservice
 export ASPNETCORE_URLS="http://0.0.0.0:8082"
+# One environment feeds every process here: each sets its own OpenTelemetry name, or Prometheus would merge them.
+export OTEL_SERVICE_NAME="apiservice"
 exec dotnet /app/apiservice/Qertum.ApiService.dll

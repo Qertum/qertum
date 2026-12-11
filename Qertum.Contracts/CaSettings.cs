@@ -127,6 +127,33 @@ public sealed class CaSettings
     public bool RequireTwoPersonApproval { get; set; }
 
     /// <summary>
+    /// When <see langword="true"/>, the QueueConsumer asks the release feed about once a day whether a newer
+    /// Qertum release exists. Off by default: the check contacts an outside service. Changed only through
+    /// <c>PUT /v1/settings/update-check</c> (admin role); a general settings save carries the stored value.
+    /// </summary>
+    public bool CheckForUpdates { get; set; }
+
+    /// <summary>
+    /// When <see langword="true"/> (the default), an EST enrollment records the enrolling device's IP address as a
+    /// deployment observation. An EST address can belong to a person's device, so an admin can turn it off; records
+    /// already kept stay until retention removes them. Changed only through <c>PUT /v1/settings/est-peer-recording</c>
+    /// (admin role); a general settings save carries the stored value.
+    /// </summary>
+    public bool RecordEstPeerAddresses { get; set; } = true;
+
+    /// <summary>Endpoint probing on (default off). Changed only through <c>PUT /v1/settings/probe</c>.</summary>
+    public bool ProbeEnabled { get; set; }
+
+    /// <summary>JSON array of CIDRs the probe may connect to. Empty probes nothing.</summary>
+    public string? ProbeAllowedNetworksJson { get; set; }
+
+    /// <summary>JSON array of DNS suffixes a probed name must end in. Empty allows any name whose address is allowed.</summary>
+    public string? ProbeAllowedNamesJson { get; set; }
+
+    /// <summary>JSON array of ports to probe. Default <c>[443]</c>.</summary>
+    public string? ProbePortsJson { get; set; } = "[443]";
+
+    /// <summary>
     /// When true (the default) a request for a CA-capable template (<c>KeyCertSign</c>) must be approved
     /// by someone other than its requester, admin included. Changed only through
     /// <c>PUT /v1/settings/ca-approval</c> (admin role); a general settings save carries the stored value.

@@ -10,5 +10,8 @@ public enum NotificationChannelKind
     Webhook,
 
     /// <summary>A plain-text email through the SMTP server the operator configured.</summary>
-    Email
+    Email,
+
+    /// <summary>A Block Kit message to a Slack incoming webhook.</summary>
+    Slack
 }

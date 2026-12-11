@@ -269,11 +269,17 @@
     private TimelineCertificateSummary? Related(Guid? id) =>
         id is null ? null : timeline?.Related.FirstOrDefault(r => r.Id == id);
 
-    private static string Describe(TimelineEntry entry) => entry.Kind switch
+    /// <summary>The line shown for a timeline entry; a delivery is named by its channel.</summary>
+    public static string Describe(TimelineEntry entry) => entry.Kind switch
     {
         TimelineEntryKind.Renewal when entry.Action == "RenewedFrom" => "Renewed from an earlier certificate",
         TimelineEntryKind.Renewal => "Renewed as a new certificate",
-        TimelineEntryKind.WebhookDelivery => $"{(entry.Channel == NotificationChannelKind.Email ? "Email" : "Webhook")} delivery: {entry.Action}",
+        TimelineEntryKind.WebhookDelivery => $"{entry.Channel switch
+        {
+            NotificationChannelKind.Email => "Email",
+            NotificationChannelKind.Slack => "Slack",
+            _ => "Webhook"
+        }} delivery: {entry.Action}",
         TimelineEntryKind.Note => "Note",
         _ => entry.Action,
     };

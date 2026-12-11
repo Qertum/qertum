@@ -181,7 +181,7 @@ public sealed class IntervalJobTests
             .Select(d => d.ImplementationFactory!(provider)).OfType<IntervalJobScheduler>()
             .Select(s => s.Schedule.JobType).Order().ToList();
         Assert.Equal(
-            [WellKnownJobTypes.AcmeExpiryCleanup, WellKnownJobTypes.ApprovalRetention, WellKnownJobTypes.AuditCheckpoint, WellKnownJobTypes.AutoRenewal, WellKnownJobTypes.BulkOperationRetention, WellKnownJobTypes.LifecycleEventRetention, WellKnownJobTypes.Notices, WellKnownJobTypes.NotificationDeliveryRetention],
+            [WellKnownJobTypes.AcmeExpiryCleanup, WellKnownJobTypes.ApprovalRetention, WellKnownJobTypes.AuditCheckpoint, WellKnownJobTypes.AutoRenewal, WellKnownJobTypes.BulkOperationRetention, WellKnownJobTypes.EndpointProbeSchedule, WellKnownJobTypes.LifecycleEventRetention, WellKnownJobTypes.Notices, WellKnownJobTypes.NotificationDeliveryRetention, WellKnownJobTypes.UpdateCheck],
             scheduled);
 
         var handled = services.Where(d => d.ServiceType == typeof(IBackgroundJobHandler))
@@ -189,7 +189,8 @@ public sealed class IntervalJobTests
         Assert.Equal(
             [nameof(CrlRefreshJobHandler), nameof(AutoRenewalJobHandler), nameof(LifecycleEventRetentionJobHandler), nameof(AcmeExpiryCleanupJobHandler),
              nameof(BulkOperationJobHandler), nameof(BulkOperationRetentionJobHandler), nameof(ApprovalRetentionJobHandler), nameof(NoticeJobHandler), nameof(AuditCheckpointJobHandler),
-             nameof(NotificationDeliveryRetentionJobHandler)],
+             nameof(NotificationDeliveryRetentionJobHandler), nameof(Qertum.QueueConsumer.UpdateCheck.UpdateCheckJobHandler),
+             nameof(EndpointProbeJobHandler), nameof(EndpointProbeScheduleJobHandler)],
             handled);
     }
 }

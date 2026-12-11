@@ -25,8 +25,12 @@ internal sealed class BulkOperationJobHandler(BulkOperationRunner runner, ICerti
     }
 }
 
-/// <summary>Runs <see cref="WellKnownJobTypes.ApprovalRetention"/>: expires stale approval requests and deletes finished ones past <c>Approvals:RetentionDays</c>.</summary>
-internal sealed class ApprovalRetentionJobHandler(ApprovalSweeper sweeper) : IBackgroundJobHandler
+/// <summary>
+/// Runs <see cref="WellKnownJobTypes.ApprovalRetention"/>: expires stale approval requests and deletes finished ones past
+/// <c>Approvals:RetentionDays</c>; also expires pending data-subject erasures past their
+/// 24 hours (clearing their query) and deletes finished ones past the same retention.
+/// </summary>
+internal sealed class ApprovalRetentionJobHandler(ApprovalSweeper sweeper, Qertum.Services.DataSubjects.DataSubjectErasures erasures) : IBackgroundJobHandler
 {
     public const string ConcurrencyKey = "approval-retention";
     public const string RequestedBy = "approval-retention-scheduler";
@@ -40,7 +44,8 @@ internal sealed class ApprovalRetentionJobHandler(ApprovalSweeper sweeper) : IBa
     public async Task<string?> HandleAsync(BackgroundJob job, CancellationToken cancellationToken)
     {
         var (expired, deleted) = await sweeper.RunAsync(cancellationToken);
-        return $"expired={expired}, deleted={deleted}";
+        var (erasuresExpired, erasuresDeleted) = await erasures.SweepAsync(cancellationToken);
+        return $"expired={expired}, deleted={deleted}, erasuresExpired={erasuresExpired}, erasuresDeleted={erasuresDeleted}";
     }
 }
 

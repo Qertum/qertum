@@ -49,7 +49,7 @@ public sealed class LegacyMigrationHistoryTests
         }
 
         await using var upgrading = NewContext(connection);
-        Assert.Equal(["20261022163742_AddIssuerStrength", "20261027173855_AddRevokedIssuerMode", "20261030104505_IssuerNameNotUnique", "20261030124604_AddIssuerRenewalOf", "20261103205327_AddRenewedBy", "20261103205510_AddEmailUpnPolicyRules", "20261105184017_AddApprovedAsCaCertificate", "20261125104338_NotificationSubscriptions"], await upgrading.Database.GetPendingMigrationsAsync(ct));
+        Assert.Equal(["20261022163742_AddIssuerStrength", "20261027173855_AddRevokedIssuerMode", "20261030104505_IssuerNameNotUnique", "20261030124604_AddIssuerRenewalOf", "20261103205327_AddRenewedBy", "20261103205510_AddEmailUpnPolicyRules", "20261105184017_AddApprovedAsCaCertificate", "20261125104338_NotificationSubscriptions", "20261208114831_AddSlackTargets", "20261208153648_AddUpdateCheck", "20261208192801_AddDeploymentObservations", "20261208222142_AddEndpointProbe", "20261208231151_RestoreAcmeObservationIndex", "20261209125936_AddDeploymentAcknowledgement", "20261209132222_AddSites", "20261209183824_AddDataSubjectErasures"], await upgrading.Database.GetPendingMigrationsAsync(ct));
         await upgrading.Database.MigrateAsync(ct);
 
         Assert.Equal("keep-me", (await upgrading.RolePermissions.SingleAsync(ct)).Role);

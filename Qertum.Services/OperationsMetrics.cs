@@ -31,6 +31,15 @@ public sealed class OperationsMetrics : IDisposable
     /// </summary>
     public Counter<long> Revocations { get; }
 
+    /// <summary>
+    /// ca.probe.results — counter: endpoint probe results, one per (name, address, port) checked, tagged <c>state</c>
+    /// (a <c>ProbeState</c> name: Current, Stale, Other, Unreachable, NotAllowed). Never a name or address.
+    /// </summary>
+    public Counter<long> ProbeResults { get; }
+
+    /// <summary>ca.probe.duration — histogram: seconds per probe connection attempt, tagged <c>state</c> like <see cref="ProbeResults"/>.</summary>
+    public Histogram<double> ProbeDuration { get; }
+
     /// <param name="meterFactory">The host's meter factory.</param>
     /// <param name="crlAgeSecondsProvider">
     /// Backs <c>ca.crl.age</c>; null result reports no measurement. See <see cref="OperationsProbes.OldestCrlAgeSeconds"/>.
@@ -54,6 +63,16 @@ public sealed class OperationsMetrics : IDisposable
             name: "ca.certificate.revocations",
             unit: "{certificates}",
             description: "Revocations processed by the queue consumer, tagged by outcome: revoked or error.");
+
+        ProbeResults = _meter.CreateCounter<long>(
+            name: "ca.probe.results",
+            unit: "{results}",
+            description: "Endpoint probe results, tagged by state: Current, Stale, Other, Unreachable or NotAllowed.");
+
+        ProbeDuration = _meter.CreateHistogram<double>(
+            name: "ca.probe.duration",
+            unit: "s",
+            description: "Seconds per endpoint probe connection attempt, tagged by state.");
 
         BackgroundJobFailures = _meter.CreateCounter<long>(
             name: "ca.background_job.failures",

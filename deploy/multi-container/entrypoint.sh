@@ -130,6 +130,9 @@ export ApiService__BaseUrl="${ApiService__BaseUrl:-http://apiservice:8082}"
 export Acme__BaseUrl="${ACME_SCHEME}://${QERTUM_HOST}:${ACME_PORT}"
 # Display only: the URL the Web UI prints in its automation snippets for pipelines.
 export Automation__ApiUrl="${QERTUM_SCHEME}://${QERTUM_HOST}:${API_PORT}"
+# Display only: the customer's tenant name on the dashboard, optionally linked. Unset shows nothing.
+export Tenant__Name="${QERTUM_TENANT_NAME:-}"
+export Tenant__Link="${QERTUM_TENANT_NAME_LINK:-}"
 export Enrollment__AcmeDirectoryUrl="${ACME_SCHEME}://${QERTUM_HOST}:${ACME_PORT}/acme/directory"
 export Enrollment__EstBaseUrl="https://${QERTUM_HOST}:${EST_PORT}/.well-known/est"
 export "Services__webfrontend__${QERTUM_SCHEME}__0=${QERTUM_SCHEME}://${QERTUM_HOST}:${WEB_PORT}"

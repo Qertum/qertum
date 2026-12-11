@@ -81,6 +81,7 @@ public sealed class NoticePersistenceTests
     [InlineData(NoticeKind.Expiring, 1, "expires within 1 day")]
     [InlineData(NoticeKind.RenewalStalled, 1, "renewal waiting for approval (level 1)")]
     [InlineData(NoticeKind.RenewalFailed, 2, "renewal failed (level 2)")]
+    [InlineData(NoticeKind.RenewalNotDeployed, 1, "renewal issued, not seen deployed")]
     public void Describe_NamesTheSituation(NoticeKind kind, int step, string expected) =>
         Assert.Equal(expected, NoticeDescriptions.Describe(kind, step));
 }

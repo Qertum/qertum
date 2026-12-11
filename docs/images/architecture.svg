@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1260" viewBox="0 0 1800 1260" role="img" aria-labelledby="architecture-title architecture-description" data-release="1.1.0">
   <title id="architecture-title">Qertum architecture — 1.1.0</title>
-  <desc id="architecture-description">The complete effective architecture of this release. Browser users access the Web frontend, which calls the API. The qca CLI and REST clients call the API directly, independently of the Web frontend. ACME and EST clients use their respective enrollment services. The API, ACME, EST and Queue Consumer share persistent state and key protection. Integrations include a chosen identity provider, webhook receivers, an SMTP server for email notifications and OpenTelemetry collectors. Local-file and TPM-sealed wrapping keys protect software key custody. A separate example shows independent CA installations linked by parent-signed CA certificates through manual ceremonies.</desc>
+  <desc id="architecture-description">The complete effective architecture of this release. Browser users access the Web frontend, which calls the API. The qca CLI and REST clients call the API directly, independently of the Web frontend. ACME and EST clients use their respective enrollment services. The API, ACME, EST and Queue Consumer share persistent state and key protection. Integrations include a chosen identity provider, webhook receivers, an SMTP server for email notifications, Slack incoming webhooks, the operator's TLS servers (an opt-in endpoint probe from the Queue Consumer, allowlisted networks only) and OpenTelemetry collectors or a Prometheus 3.x OTLP receiver. The API places observed addresses with an embedded DB-IP Lite geolocation database; no address goes to an online service. Local-file and TPM-sealed wrapping keys protect software key custody. A separate example shows independent CA installations linked by parent-signed CA certificates through manual ceremonies.</desc>
   <metadata id="font-licenses">Inter
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -399,7 +399,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <rect x="56" y="582" width="260" height="100" rx="6" class="card"/>
       <text x="186" y="617" text-anchor="middle" class="card-title">SQLite</text>
       <text x="186" y="645" text-anchor="middle" class="small">Requests · issuers · policies</text>
-      <text x="186" y="667" text-anchor="middle" class="small">Jobs · lifecycle events</text>
+      <text x="186" y="667" text-anchor="middle" class="small">Jobs · events · deployments</text>
     </g>
     <g id="keys" data-text-bounds="340 582 320 100">
       <rect x="340" y="582" width="320" height="100" rx="6" class="card"/>
@@ -418,7 +418,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </g>
     <line x1="56" y1="718" x2="1168" y2="718" class="rule"/>
     <text x="56" y="748" class="body">Shared domain and crypto library: <tspan class="mint" font-weight="600">Qertum.Services</tspan></text>
-    <text x="56" y="778" class="small">One of each service per installation. EST is available in the multi-container deployment.</text>
+    <text x="56" y="778" class="small">One of each service per installation; EST in the multi-container deployment. Embedded DB-IP Lite geolocation, no online lookup.</text>
   </g>
 
   <g id="integrations" aria-label="Identity, automation, telemetry and current key protection">
@@ -435,16 +435,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <path id="worker-to-webhooks" d="M 1168 400 H 1236" class="connector"/>
     <g id="webhooks" data-text-bounds="1236 340 508 90">
       <rect x="1236" y="340" width="508" height="90" rx="6" class="card"/>
-      <text x="1258" y="369" class="card-title">Notifications</text>
-      <text x="1258" y="394" class="body">Signed webhooks · email (SMTP)</text>
-      <text x="1258" y="418" class="small">ITSM · SIEM · mailboxes</text>
+      <text x="1258" y="369" class="card-title">Notifications · endpoint probe</text>
+      <text x="1258" y="394" class="body">Signed webhooks · email · Slack · opt-in TLS probe</text>
+      <text x="1258" y="418" class="small">ITSM · SIEM · mailboxes · Slack channels · your TLS servers</text>
     </g>
     <path id="installation-to-telemetry" d="M 1192 498 H 1236" class="connector"/>
     <g id="telemetry" data-text-bounds="1236 450 508 90">
       <rect x="1236" y="450" width="508" height="90" rx="6" class="card"/>
       <text x="1258" y="479" class="card-title">Observability</text>
       <text x="1258" y="504" class="body">All services · OpenTelemetry / OTLP</text>
-      <text x="1258" y="528" class="small">Collector · monitoring and tracing stack</text>
+      <text x="1258" y="528" class="small">Collector · Prometheus 3.x OTLP receiver · tracing stack</text>
     </g>
     <g id="key-protection" data-text-bounds="1236 558 508 160">
       <rect x="1236" y="558" width="508" height="160" rx="6" class="card"/>

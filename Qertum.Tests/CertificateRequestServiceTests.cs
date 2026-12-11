@@ -268,6 +268,89 @@ public sealed class CertificateRequestServiceTests
         Assert.Null(await testScope.Service.GetByIdAsync(request.Id, ct));
     }
 
+    [Fact]
+    public async Task DeleteAsync_RemovesTheRequestsDeploymentObservations()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var testScope = await CreateTestScopeAsync();
+        var request = new CertificateRequest
+        {
+            Id = Guid.NewGuid(), CommonName = "delete-observed.contoso.local", RequestedBy = "dave@contoso.local",
+            Status = CertificateRequestStatus.Rejected
+        };
+        testScope.DbContext.CertificateRequests.Add(request);
+        testScope.DbContext.DeploymentObservations.Add(new DeploymentObservation
+        {
+            CertificateRequestId = request.Id, Source = DeploymentObservationSource.EstPeer, Address = "10.0.0.5"
+        });
+        await testScope.DbContext.SaveChangesAsync(ct);
+
+        Assert.True(await testScope.Service.DeleteAsync(request.Id, TestActor, ct));
+        Assert.False(await testScope.DbContext.DeploymentObservations.AnyAsync(ct));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesProbeRowsAndNames()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var testScope = await CreateTestScopeAsync();
+        var request = new CertificateRequest
+        {
+            Id = Guid.NewGuid(), CommonName = "delete-probed.contoso.local", RequestedBy = "dave@contoso.local",
+            Status = CertificateRequestStatus.Rejected
+        };
+        var target = new ProbeTarget { CertificateRequestId = request.Id, Name = "delete-probed.contoso.local", Address = "10.0.0.5", Port = 443 };
+        testScope.DbContext.CertificateRequests.Add(request);
+        testScope.DbContext.ProbeTargets.Add(target);
+        testScope.DbContext.ProbeStateChanges.Add(new ProbeStateChange { ProbeTargetId = target.Id, ToState = ProbeState.Current });
+        testScope.DbContext.CertificateNames.Add(new CertificateName { CertificateRequestId = request.Id, Name = "delete-probed.contoso.local" });
+        await testScope.DbContext.SaveChangesAsync(ct);
+
+        Assert.True(await testScope.Service.DeleteAsync(request.Id, TestActor, ct));
+        Assert.False(await testScope.DbContext.ProbeTargets.AnyAsync(ct));
+        Assert.False(await testScope.DbContext.ProbeStateChanges.AnyAsync(ct));
+        Assert.False(await testScope.DbContext.CertificateNames.AnyAsync(ct));
+    }
+
+    [Fact]
+    public async Task MarkAsIssued_FillsMatchData()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var testScope = await CreateTestScopeAsync();
+        var created = await testScope.Service.CreateAsync(new CertificateRequest
+        {
+            CommonName = "match.contoso.local", RequestedBy = "issuer@contoso.local"
+        }, TestActor, ct);
+        await testScope.Service.MarkAsApprovedAsync(created.Id, TestActor, ct);
+        var (pem, der) = Qertum.Tests.Deployment.CertificateMatchDataTests.Leaf("match.contoso.local", b => b.AddDnsName("match.contoso.local"));
+
+        var issued = await testScope.Service.MarkAsIssuedAsync(created.Id, new GeneratedCertificate
+        {
+            CertificatePem = pem, PrivateKeyPem = "key", ValidFrom = DateTime.UtcNow, ValidTo = DateTime.UtcNow.AddYears(1)
+        }, TestActor, ct);
+
+        Assert.Equal(Qertum.Services.Deployment.Probe.CertificateMatchData.Sha256Hex(der), issued!.LeafSha256);
+        Assert.Equal("match.contoso.local", (await testScope.DbContext.CertificateNames.SingleAsync(n => n.CertificateRequestId == created.Id, ct)).Name);
+    }
+
+    [Fact]
+    public async Task Renew_CopiesProbeExcluded()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var testScope = await CreateTestScopeAsync();
+        var original = await testScope.Service.CreateAsync(new CertificateRequest
+        {
+            CommonName = "excluded.contoso.local", RequestedBy = "alice@contoso.local", Type = "WebServer"
+        }, TestActor, ct);
+        await testScope.DbContext.CertificateRequests.Where(r => r.Id == original.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.ProbeExcluded, true), ct);
+        testScope.DbContext.ChangeTracker.Clear();
+
+        var renewal = await testScope.Service.RenewAsync(original.Id, TestActor, ct);
+
+        Assert.True(renewal!.ProbeExcluded);
+    }
+
     [Theory]
     [InlineData(CertificateRequestStatus.Approved)]
     [InlineData(CertificateRequestStatus.Processing)]
@@ -520,6 +603,11 @@ public sealed class CertificateRequestServiceTests
             RequireIndependentCaApproval = false,
             IssuerStrengthMode = IssuerStrengthMode.Off,
             RevokedIssuerMode = RevokedIssuerMode.Retire,
+            RecordEstPeerAddresses = false,
+            ProbeEnabled = true,
+            ProbeAllowedNetworksJson = "[\"0.0.0.0/0\"]",
+            ProbeAllowedNamesJson = "[\".evil\"]",
+            ProbePortsJson = "[22]",
             CrlNumber = 9000,
             BaseCrlNumber = 8999
         }, TestActor, ct);
@@ -530,6 +618,11 @@ public sealed class CertificateRequestServiceTests
         Assert.True(stored.RequireIndependentCaApproval);
         Assert.Equal(IssuerStrengthMode.Warn, stored.IssuerStrengthMode);
         Assert.Equal(RevokedIssuerMode.HardStop, stored.RevokedIssuerMode);
+        Assert.True(stored.RecordEstPeerAddresses);
+        Assert.False(stored.ProbeEnabled);
+        Assert.Null(stored.ProbeAllowedNetworksJson);
+        Assert.Null(stored.ProbeAllowedNamesJson);
+        Assert.Equal("[443]", stored.ProbePortsJson);
         Assert.Equal(0, stored.CrlNumber);
         Assert.Null(stored.BaseCrlNumber);
         Assert.Equal("Contoso", stored.OrganizationName);
@@ -755,6 +848,50 @@ public sealed class CertificateRequestServiceTests
         Assert.Equal("cert15.contoso.local", names[0]);
         Assert.Equal("cert06.contoso.local", names[9]);
         Assert.DoesNotContain("cert05.contoso.local", names);
+    }
+
+    [Fact]
+    public async Task GetDashboardSummaryAsync_CountsDeployed_AndRenewalsNotSeenDeployed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var testScope = await CreateTestScopeAsync();
+        var db = testScope.DbContext;
+        var now = DateTime.UtcNow;
+        CertificateRequest Issued(string name, double validInDays, CertificateRequestId? renewedFrom = null, CertificateRequestStatus status = CertificateRequestStatus.Issued)
+        {
+            var r = new CertificateRequest
+            {
+                CommonName = name, RequestedBy = "alice", Status = status, ValidFrom = now.AddDays(-1),
+                ValidTo = now.AddDays(validInDays), RenewedFromId = renewedFrom
+            };
+            db.CertificateRequests.Add(r);
+            return r;
+        }
+        void Seen(CertificateRequest r, DeploymentObservationSource source) => db.DeploymentObservations.Add(new DeploymentObservation
+        {
+            CertificateRequestId = r.Id, Source = source, Address = "10.0.0.5", Identifier = r.CommonName,
+            FirstSeenUtc = now, LastSeenUtc = now
+        });
+
+        var tracked = Issued("tracked.contoso.local", 5);
+        Seen(tracked, DeploymentObservationSource.Probe);
+        Issued("tracked-renewal.contoso.local", 365, tracked.Id);                   // unconfirmed
+        var untracked = Issued("untracked.contoso.local", 5);
+        Seen(untracked, DeploymentObservationSource.EstPeer);                       // an issuance address is not deployment
+        Issued("untracked-renewal.contoso.local", 365, untracked.Id);               // nothing to compare with
+        var revokedOld = Issued("revoked.contoso.local", 5, status: CertificateRequestStatus.Revoked);
+        Seen(revokedOld, DeploymentObservationSource.Acknowledgement);
+        var confirmed = Issued("confirmed-renewal.contoso.local", 365, revokedOld.Id);
+        Seen(confirmed, DeploymentObservationSource.Acknowledgement);               // deployed, not unconfirmed
+        var expired = Issued("expired.contoso.local", -1);
+        Seen(expired, DeploymentObservationSource.Probe);                           // expired: not counted as deployed
+        await db.SaveChangesAsync(ct);
+
+        var summary = await testScope.Service.GetDashboardSummaryAsync(ct);
+
+        Assert.Equal(2, summary.DeployedCount);                    // tracked, confirmed
+        Assert.Equal(1, summary.UnconfirmedRenewalDeploymentCount);
+        Assert.Equal(7, summary.IssuedCount);                      // unchanged meaning: every issued or revoked row
     }
 
     [Fact]

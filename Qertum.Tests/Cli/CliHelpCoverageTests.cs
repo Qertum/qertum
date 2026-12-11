@@ -85,7 +85,7 @@ public sealed class CliHelpCoverageTests
     [Fact]
     public void StateChangingCommandsSaySoInTheirDescription()
     {
-        var readOnlyNames = new[] { "list", "show", "info", "status", "me", "version", "versions", "history", "report", "activity", "inventory", "trust-bundle", "request", "doctor", "verify", "checkpoint", "get", "deliveries", "channels" };
+        var readOnlyNames = new[] { "list", "show", "info", "status", "me", "version", "versions", "history", "report", "activity", "inventory", "trust-bundle", "request", "doctor", "verify", "checkpoint", "get", "deliveries", "channels", "observations" };
         foreach (var (path, command) in Walk(CliRoot.Build(), "qca"))
         {
             if (command.Subcommands.Count > 0) continue;
@@ -100,7 +100,23 @@ public sealed class CliHelpCoverageTests
     [InlineData("qca requests create", "certificates.ca", "caPermission")]
     [InlineData("qca ca approval set", "admin", "waived")]
     [InlineData("qca ca strength set", "admin", "IssuerStrengthChanged")]
+    [InlineData("qca ca update-check set", "admin", "UpdateCheckChanged", "air-gapped")]
+    [InlineData("qca est peer-recording set", "admin", "EstPeerRecordingChanged", "IP address", "retention")]
+    [InlineData("qca probe settings set", "admin", "ProbeSettingsChanged", "outbound", "replaces")]
+    [InlineData("qca cert probe now", "certificates.manage", "ProbeRequested")]
+    [InlineData("qca cert probe exclude", "certificates.manage", "ProbeExclusionChanged")]
     [InlineData("qca ca revoked-issuer set", "admin", "RevokedIssuerModeChanged")]
+    [InlineData("qca cert observations", "certificates.view", "Retrieved", "EST peer", "ACME", "reported")]
+    [InlineData("qca cert acknowledge", "deployments.report", "DeploymentAcknowledged", "owner", "reported")]
+    [InlineData("qca sites create", "admin", "SiteCreated", "most specific")]
+    [InlineData("qca sites update", "admin", "SiteUpdated", "replaces")]
+    [InlineData("qca sites delete", "admin", "SiteDeleted", "unlocated")]
+    [InlineData("qca sites list", "certificates.view")]
+    [InlineData("qca geolocation show", "certificates.view", "DB-IP", "never")]
+    [InlineData("qca map list", "certificates.view", "stale", "--output json")]
+    [InlineData("qca data-subject export", "admin", "never the values", "backups")]
+    [InlineData("qca data-subject erase", "admin", "24 hours", "keeps", "approval")]
+    [InlineData("qca data-subject execute", "admin", "approval", "data-subject-erase")]
     public void TheFeatureCommandsExplainTheirCaRules(string path, params string[] mustMention)
     {
         var command = Walk(CliRoot.Build(), "qca").Single(w => w.Path == path).Command;

@@ -42,6 +42,8 @@ internal static class CliJson
 [JsonSerializable(typeof(CaApprovalOutput))]
 [JsonSerializable(typeof(RevokedIssuerOutput))]
 [JsonSerializable(typeof(IssuerStrengthOutput))]
+[JsonSerializable(typeof(UpdateCheckOutput))]
+[JsonSerializable(typeof(EstPeerRecordingOutput))]
 [JsonSerializable(typeof(PqcStageOutput))]
 [JsonSerializable(typeof(TwoPersonApprovalOutput))]
 [JsonSerializable(typeof(BulkOperationShowOutput))]
@@ -88,6 +90,8 @@ internal sealed record RevokedIssuerOutput(RevokedIssuerMode RevokedIssuer);
 
 /// <summary><c>qca ca strength show|set --output json</c>.</summary>
 internal sealed record IssuerStrengthOutput(IssuerStrengthMode IssuerStrength);
+internal sealed record UpdateCheckOutput(string UpdateCheck);
+internal sealed record EstPeerRecordingOutput(string EstPeerRecording);
 
 /// <summary><c>qca pqc stage show|set --output json</c>.</summary>
 internal sealed record PqcStageOutput(PqcStage PqcStage);

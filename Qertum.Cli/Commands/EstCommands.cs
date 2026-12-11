@@ -75,8 +75,71 @@ internal static class EstCommands
 
         var est = new Command("est", "Manage the EST server");
         est.Subcommands.Add(credentials);
+        est.Subcommands.Add(BuildPeerRecording(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         return est;
     }
+
+    private static Command BuildPeerRecording(
+        Option<string?> apiUrlOption, Option<string?> identityUrlOption, Option<string?> tokenOption, Option<string> outputOption)
+    {
+        var command = new Command("peer-recording", "Whether an EST enrollment records the enrolling device's IP address.");
+
+        var show = new Command("show", PeerRecordingShowHelp);
+        show.SetAction(async (result, ct) =>
+        {
+            var session = await SessionResolver.ResolveAsync(result, tokenOption, apiUrlOption, identityUrlOption, ct);
+            if (session is null) return 1;
+            return await CliApi.RunAsync(async () =>
+            {
+                var settings = await CliApi.CreateClient(session).GetSettingsAsync(ct);
+                var state = settings.RecordEstPeerAddresses ? "on" : "off";
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new EstPeerRecordingOutput(state));
+                Console.WriteLine($"EST peer recording: {state}");
+                return 0;
+            }, "reading CA settings needs settings.edit");
+        });
+        command.Subcommands.Add(show);
+
+        var stateArg = new Argument<string>("state") { Description = "New state: on or off." };
+        var set = new Command("set", PeerRecordingSetHelp);
+        set.Arguments.Add(stateArg);
+        set.SetAction(async (result, ct) =>
+        {
+            if (CaCommands.ParseOnOff(result.GetValue(stateArg)) is not { } enabled)
+            {
+                await Console.Error.WriteLineAsync($"error: unknown state '{result.GetValue(stateArg)}'; use on or off.");
+                return 1;
+            }
+            var session = await SessionResolver.ResolveAsync(result, tokenOption, apiUrlOption, identityUrlOption, ct);
+            if (session is null) return 1;
+            return await CliApi.RunAsync(async () =>
+            {
+                var updated = await CliApi.CreateClient(session).SetEstPeerRecordingAsync(enabled, ct);
+                var state = updated.RecordEstPeerAddresses ? "on" : "off";
+                if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(new EstPeerRecordingOutput(state));
+                Console.WriteLine($"EST peer recording is now {state}");
+                return 0;
+            }, "changing EST peer recording needs the admin role");
+        });
+        command.Subcommands.Add(set);
+        return command;
+    }
+
+    private const string PeerRecordingShowHelp =
+        "Show whether EST enrollments record the enrolling device's IP address.\n\n" +
+        "Prints 'EST peer recording: on' or 'EST peer recording: off'. Changes nothing.\n" +
+        "Needs: settings.edit or the admin role.\n" +
+        "Exit codes: 0 shown; 1 not signed in or the call failed (403 when you lack the permission).\n" +
+        "Output: --output json prints {\"estPeerRecording\":\"on\"|\"off\"}.\n" +
+        "Example: qca est peer-recording show";
+
+    private const string PeerRecordingSetHelp =
+        "Turn recording of the EST enrolling device's IP address on or off.\n\n" +
+        "When on (the default), every EST enrollment records the TCP peer's IP address (the device or its NAT) as a deployment observation of the certificate. The address can belong to a person's device. Turning it off records nothing further; addresses already kept stay until retention removes them (DeploymentTracking:ObservationRetentionDays). Changes the CA setting; when the state actually changes it writes an audit entry (EstPeerRecordingChanged) and raises a webhook. It does not ask for confirmation.\n" +
+        "Needs: the admin role (not a grantable permission).\n" +
+        "Exit codes: 0 set; 1 unknown state, not signed in, or the call failed (403 means you are not admin).\n" +
+        "Output: --output json prints {\"estPeerRecording\":\"on\"|\"off\"}.\n" +
+        "Example: qca est peer-recording set off";
 
     private static Command BuildActivity(
         Option<string?> apiUrlOption,

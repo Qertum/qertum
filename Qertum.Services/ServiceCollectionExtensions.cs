@@ -65,6 +65,10 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IValidator<CreateCertificateRequestRequest>, CreateCertificateRequestValidator>();
         services.AddSingleton<IValidator<CertificateMetadata>, CertificateMetadataValidator>();
+        services.AddSingleton<IValidator<ProbeSettingsRequest>, Deployment.Probe.ProbeSettingsValidator>();
+        services.AddSingleton<IValidator<AcknowledgeDeploymentRequest>, Deployment.AcknowledgeDeploymentValidator>();
+        services.AddSingleton<IValidator<SaveSiteRequest>, Deployment.Sites.SaveSiteRequestValidator>();
+        services.AddSingleton<IValidator<DataSubjectQuery>, DataSubjects.DataSubjectQueryValidator>();
         services.AddSingleton<IValidator<SaveCertificateNoteRequest>, SaveCertificateNoteRequestValidator>();
         services.AddSingleton<IValidator<UpdateCertificateRequestRequest>, UpdateCertificateRequestValidator>();
         services.AddSingleton<IValidator<CaSettings>, CaSettingsValidator>();
@@ -88,6 +92,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());
         services.AddSingleton<INotificationChannel, WebhookNotificationChannel>();
         services.AddSingleton<INotificationChannel, EmailNotificationChannel>();
+        services.AddSingleton<INotificationChannel, SlackNotificationChannel>();
         services.AddScoped<Notices.INoticeQueryService, Notices.NoticeQueryService>();
         services.AddScoped<CertificateNotes.ICertificateNoteService, CertificateNotes.CertificateNoteService>();
         services.AddScoped<IWebhookDestinationPolicyService, WebhookDestinationPolicyService>();
@@ -105,6 +110,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<Policies.ICertificateRequestPreviewService, Policies.CertificateRequestPreviewService>();
         services.AddScoped<Enrollment.IEnrollmentOptionsService, Enrollment.EnrollmentOptionsService>();
         services.AddScoped<Dashboard.IAttentionService, Dashboard.AttentionService>();
+        services.AddScoped<UpdateCheck.IUpdateCheckStateReader, UpdateCheck.UpdateCheckStateReader>();
+        services.AddScoped<Deployment.IDeploymentObservationRecorder, Deployment.DeploymentObservationRecorder>();
+        services.AddScoped<Deployment.Probe.ProbeReports>();
+        services.AddScoped<Deployment.DeploymentEvents>();
+        services.AddScoped<Deployment.DeploymentAcknowledgements>();
+        services.AddScoped<Deployment.Sites.SiteService>();
+        services.AddScoped<DataSubjects.DataSubjectService>();
+        services.AddScoped<DataSubjects.DataSubjectErasures>();
         services.AddScoped<Recovery.IRecoveryStatusService, Recovery.RecoveryStatusService>();
         services.AddScoped<Lifecycle.ICertificateTimelineService, Lifecycle.CertificateTimelineService>();
         services.AddScoped<Acme.IAcmeOrderQueryService, Acme.AcmeOrderQueryService>();

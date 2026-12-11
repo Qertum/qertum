@@ -1,3 +1,4 @@
+using Qertum.Services.Deployment.Geolocation;
 using Qertum.ServiceDefaults;
 using Qertum.Services.Approvals;
 using Qertum.Services.BulkOperations;
@@ -32,6 +33,7 @@ builder.Services.AddSmtpOptions();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.AllowOutOfOrderMetadataProperties = true);
 builder.Services.AddApprovals();
 builder.Services.AddWebhookDestinationPolicyOptions();
+builder.Services.AddGeolocation();
 
 // Named HTTP client for the Identity Service health check — no resilience handler so the
 // check fails fast instead of retrying. Timeout is set at the handler level.
@@ -121,13 +123,16 @@ using (var scope = app.Services.CreateScope())
         if (missingTables.Count > 0)
         {
             startupLogger.LogCritical(
-                "The database migration history is current but the tables {MissingTables} are missing, so this database was made by an older build whose first migration had the same id. Delete the database file and restart (local development: scripts/reset-dev-environment.sh); a database holding data worth keeping needs a restore from a backup of a current image. Path: {DbPath}",
+                "The database migration history is current but the tables {MissingTables} are missing, so this database was made by an older build whose first migration had the same id. Delete the database file and restart (local development: stop the AppHost and delete its build output); a database holding data worth keeping needs a restore from a backup of a current image. Path: {DbPath}",
                 missingTables, db.Database.GetConnectionString());
             Environment.Exit(1);
         }
         var reencrypted = await PrivateKeyAtRest.EncryptPlainKeysAsync(db);
         if (reencrypted > 0)
             startupLogger.LogInformation("Encrypted the stored private keys of {Count} certificate requests that an older version kept in plain text.", reencrypted);
+        var matched = await Qertum.Services.Deployment.Probe.CertificateMatchData.BackfillAsync(db);
+        if (matched > 0)
+            startupLogger.LogInformation("Recorded the fingerprints and names of {Count} certificates issued before the endpoint probe existed.", matched);
         var policy = scope.ServiceProvider.GetRequiredService<IWebhookDestinationPolicyService>();
         var policyOptions = scope.ServiceProvider.GetRequiredService<IOptions<WebhookDestinationPolicyOptions>>().Value;
         await policy.ReconcileAsync(policyOptions);

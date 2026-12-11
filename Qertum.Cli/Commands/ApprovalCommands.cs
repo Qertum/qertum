@@ -35,7 +35,7 @@ internal static class ApprovalCommands
         statusOption.AcceptOnlyFromAmong(Statuses);
 
         var cmd = new Command("list",
-            "List approval requests for sensitive operations (key export by a non-owner, issuer changes, bulk revoke, policy publish).\n" +
+            "List approval requests for sensitive operations (key export by a non-owner, issuer changes, bulk revoke, policy publish, data-subject erasure).\n" +
             "Read-only. An administrator sees everyone's requests unless --mine; anyone else sees only their own. A request or an approval whose time ran out reads expired.\n" +
             "Needs: any signed-in caller.\n" +
             "Exit codes: 0 listed; 1 not signed in or a call failed.\n" +
@@ -59,7 +59,7 @@ internal static class ApprovalCommands
     {
         var operationArg = new Argument<string>("operation")
         {
-            Description = "What you want to do: key-export, pfx-export, issuer-create-intermediate, issuer-renew, issuer-install-certificate, issuer-upload-crl, issuer-make-default, issuer-retire, issuer-archive, issuer-delete, issuer-key-export, issuer-pfx-export, bulk-revoke or policy-publish."
+            Description = "What you want to do: key-export, pfx-export, issuer-create-intermediate, issuer-renew, issuer-install-certificate, issuer-upload-crl, issuer-make-default, issuer-retire, issuer-archive, issuer-delete, issuer-key-export, issuer-pfx-export, bulk-revoke, policy-publish or data-subject-erase."
         };
         var targetOption = new Option<string?>("--target")
         {
@@ -70,7 +70,7 @@ internal static class ApprovalCommands
         var cmd = new Command("request",
             "Ask a second administrator to approve a sensitive operation before you perform it.\n" +
             "Creates an approval request, an audit entry (ApprovalRequested) and a webhook event. When another administrator approves it you have a limited time window (15 minutes by default) to perform the operation once yourself; nothing runs on approval. You cannot approve your own request.\n" +
-            "Needs: the permission the operation itself needs (certificates.manage for bulk-revoke, policies.publish for policy-publish, the admin role for issuer operations, access to the key for key-export and pfx-export).\n" +
+            "Needs: the permission the operation itself needs (certificates.manage for bulk-revoke, policies.publish for policy-publish, the admin role for issuer operations and data-subject-erase, access to the key for key-export and pfx-export).\n" +
             "Exit codes: 0 requested; 1 not signed in, refused (403 not allowed, 404 no such target, 409 one is already open) or a call failed.\n" +
             "Output: the new request's id and status; --output json prints the contract.\n" +
             "Example: qca approvals request bulk-revoke --target 3f1d9c0e-0000-4000-8000-000000000001 --note \"retiring the old issuer's leaves\"");
@@ -141,7 +141,7 @@ internal static class ApprovalCommands
         stateArg.AcceptOnlyFromAmong("on", "off");
         var cmd = new Command("switch",
             "Turn two-person approval of sensitive operations on or off.\n" +
-            "Sets the CA-wide switch (off by default) and writes an audit entry (TwoPersonApprovalChanged) and a webhook event. While on, key export by a non-owner, issuer changes, bulk revoke and policy publish each need a second administrator's approval; with only one administrator they cannot be done until it is switched off again. Turning it off needs no approval.\n" +
+            "Sets the CA-wide switch (off by default) and writes an audit entry (TwoPersonApprovalChanged) and a webhook event. While on, key export by a non-owner, issuer changes, bulk revoke, policy publish and data-subject erasure each need a second administrator's approval; with only one administrator they cannot be done until it is switched off again. Turning it off needs no approval.\n" +
             "Needs: the admin role (not a grantable permission).\n" +
             "Exit codes: 0 set; 1 unknown state or failed (403 means you are not admin).\n" +
             "Output: --output json prints {\"twoPersonApproval\":\"on\"|\"off\"}.\n" +

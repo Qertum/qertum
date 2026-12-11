@@ -81,6 +81,9 @@ file sealed class EstStubCertGenerator : ICertificateGenerator, IDisposable
 sealed class TestClientCertificateHolder
 {
     public X509Certificate2? Certificate { get; set; }
+
+    /// <summary>The TCP peer the next requests appear to come from; TestServer leaves it unset otherwise.</summary>
+    public System.Net.IPAddress? RemoteAddress { get; set; }
 }
 
 file sealed class TestClientCertificateStartupFilter(TestClientCertificateHolder certificates) : IStartupFilter
@@ -90,6 +93,7 @@ file sealed class TestClientCertificateStartupFilter(TestClientCertificateHolder
         app.Use(async (context, nextMiddleware) =>
         {
             context.Connection.ClientCertificate = certificates.Certificate;
+            if (certificates.RemoteAddress is { } address) context.Connection.RemoteIpAddress = address;
             await nextMiddleware();
         });
         next(app);
@@ -105,6 +109,9 @@ file sealed class TestClientCertificateStartupFilter(TestClientCertificateHolder
 /// </summary>
 public sealed class EstTestFactory : WebApplicationFactory<EstServiceProgram>
 {
+    /// <summary>Extra service replacements for one test's own factory (the class fixture leaves it null).</summary>
+    public Action<IServiceCollection>? ConfigureExtra { get; init; }
+
     private readonly SharedInMemoryDatabase _database = SharedInMemoryDatabase.Create(createSchema: true);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -129,6 +136,7 @@ public sealed class EstTestFactory : WebApplicationFactory<EstServiceProgram>
             services.AddSingleton<Qertum.Services.Lifecycle.IDiagnosticEventLog>(Diagnostics);
             services.AddSingleton<TestClientCertificateHolder>();
             services.AddSingleton<IStartupFilter, TestClientCertificateStartupFilter>();
+            ConfigureExtra?.Invoke(services);
         });
     }
 
@@ -174,6 +182,10 @@ public sealed class EstTestFactory : WebApplicationFactory<EstServiceProgram>
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", basic);
         return client;
     }
+
+    /// <summary>Makes the following requests arrive from <paramref name="address"/>.</summary>
+    public void ArriveFrom(string address) =>
+        Services.GetRequiredService<TestClientCertificateHolder>().RemoteAddress = System.Net.IPAddress.Parse(address);
 
     public IDisposable PresentClientCertificate(X509Certificate2 certificate)
     {

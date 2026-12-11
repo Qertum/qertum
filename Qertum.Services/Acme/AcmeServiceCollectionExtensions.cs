@@ -63,6 +63,10 @@ public static class AcmeServiceCollectionExtensions
             // proxy, so ConnectCallback would check the proxy's address while the proxy resolves and
             // fetches the challenge hostname itself, reaching internal addresses nobody checked.
             UseProxy = false,
+            // Equally load-bearing: a pooled connection skips ConnectCallback, so the address a validation reached
+            // (a deployment observation) would be missing. Validations are infrequent; a new connection each is cheap.
+            PooledConnectionIdleTimeout = TimeSpan.Zero,
+            PooledConnectionLifetime = TimeSpan.Zero,
             ConnectTimeout = TimeSpan.FromSeconds(5)
         };
 
@@ -107,6 +111,9 @@ public static class AcmeServiceCollectionExtensions
             {
                 // Connect to the addresses just validated, never to the hostname again.
                 await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
+                if (socket.RemoteEndPoint is IPEndPoint connected)
+                    context.InitialRequestMessage.Options.Set(AcmeChallengeVerifier.ConnectedAddressKey,
+                        connected.Address.IsIPv4MappedToIPv6 ? connected.Address.MapToIPv4() : connected.Address);
                 return new NetworkStream(socket, ownsSocket: true);
             }
             catch

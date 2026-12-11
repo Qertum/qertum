@@ -6,6 +6,7 @@ using Qertum.Services.Lifecycle;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Qertum.Tests;
@@ -14,6 +15,17 @@ namespace Qertum.Tests;
 /// Records which domains were attempted and answers per-domain, so a test can tell an
 /// unreachable domain apart from a healthy one inside a single verification pass.
 /// </summary>
+file sealed class AddressVerifier(string address) : IAcmeChallengeVerifier
+{
+    public Task<AcmeVerificationResult> VerifyHttp01Async(
+        string domain, string token, string accountKeyThumbprint, CancellationToken ct = default)
+        => Task.FromResult(AcmeVerificationResult.ValidFrom(System.Net.IPAddress.Parse(address)));
+
+    public Task<AcmeVerificationResult> VerifyDns01Async(
+        string baseDomain, string token, string accountKeyThumbprint, CancellationToken ct = default)
+        => Task.FromResult(AcmeVerificationResult.Valid);
+}
+
 file sealed class ScriptedVerifier(params string[] succeedingDomains) : IAcmeChallengeVerifier
 {
     private readonly HashSet<string> _succeeding = [.. succeedingDomains];
@@ -47,6 +59,24 @@ file sealed class ScriptedVerifier(params string[] succeedingDomains) : IAcmeCha
 
 public sealed class AcmeChallengeVerificationServiceTests
 {
+    [Theory]
+    [InlineData("http-01", "192.0.2.10")]
+    [InlineData("http-01", "::ffff:192.0.2.10")]
+    [InlineData("dns-01", null)]
+    public async Task AValidChallenge_StoresTheAddressItReached(string type, string? expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await AcmeVerificationScope.CreateAsync();
+        await scope.AddChallengeAsync("observed.contoso.local", ct, type: type);
+
+        await scope.CreateService(new AddressVerifier(type == "http-01" ? "::ffff:192.0.2.10" : "192.0.2.10")).ProcessPendingChallengesAsync(ct);
+
+        await using var verify = scope.NewDbContext();
+        var challenge = await verify.AcmeChallenges.AsNoTracking().SingleAsync(ct);
+        Assert.Equal("valid", challenge.Status);
+        Assert.Equal(expected is null ? null : "192.0.2.10", challenge.ValidatedAddress);
+    }
+
     [Fact]
     public async Task OneFailingDomain_DoesNotStallTheOtherChallengesInThePass()
     {
@@ -166,6 +196,49 @@ public sealed class AcmeChallengeVerificationServiceTests
         // hold the authorization back — nothing will ever move a "pending" challenge.
         Assert.Equal("valid", auth.Status);
         Assert.Equal("ready", order.Status);
+    }
+
+    /// <summary>
+    /// A client polls its authorization and finalizes as soon as it reads "valid" (RFC 8555 §7.5.1; certbot does).
+    /// So no committed state may show every authorization of an order valid while the order is still "pending":
+    /// finalize would answer orderNotReady. Every save of the pass is observed from another context.
+    /// </summary>
+    [Fact]
+    public async Task NoCommitShowsAllAuthorizationsValidWhileTheOrderIsStillPending()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = await AcmeVerificationScope.CreateAsync();
+        await scope.AddChallengeAsync("ready.contoso.local", ct);
+
+        var violations = new List<string>();
+        var observer = new CommitObserver(() =>
+        {
+            using var look = scope.NewDbContext();
+            foreach (var order in look.AcmeOrders.AsNoTracking().Where(o => o.Status == "pending").ToList())
+            {
+                var auths = look.AcmeAuthorizations.AsNoTracking().Where(a => a.OrderId == order.Id).ToList();
+                if (auths.Count > 0 && auths.All(a => a.Status == "valid"))
+                    violations.Add($"order {order.Id} pending with every authorization valid");
+            }
+        });
+
+        var service = scope.CreateService(new ScriptedVerifier("ready.contoso.local"), interceptor: observer);
+        await service.ProcessPendingChallengesAsync(ct);
+
+        await using var verify = scope.NewDbContext();
+        Assert.Equal("ready", (await verify.AcmeOrders.AsNoTracking().SingleAsync(ct)).Status);
+        Assert.Empty(violations);
+    }
+
+    /// <summary>Runs a check after every committed SaveChanges.</summary>
+    private sealed class CommitObserver(Action afterCommit) : SaveChangesInterceptor
+    {
+        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,
+            CancellationToken cancellationToken = default)
+        {
+            afterCommit();
+            return ValueTask.FromResult(result);
+        }
     }
 
     [Fact]
@@ -330,13 +403,16 @@ public sealed class AcmeChallengeVerificationServiceTests
             return scope;
         }
 
-        public CertificateRequestDbContext NewDbContext() =>
-            new(new DbContextOptionsBuilder<CertificateRequestDbContext>().UseSqlite(_connection).Options,
-                new EphemeralDataProtectionProvider());
+        public CertificateRequestDbContext NewDbContext(IInterceptor? interceptor = null)
+        {
+            var options = new DbContextOptionsBuilder<CertificateRequestDbContext>().UseSqlite(_connection);
+            if (interceptor is not null) options.AddInterceptors(interceptor);
+            return new(options.Options, new EphemeralDataProtectionProvider());
+        }
 
         public AcmeChallengeVerificationService CreateService(IAcmeChallengeVerifier verifier,
-            IDiagnosticEventLog? diagnostics = null, ProtocolMetrics? metrics = null) =>
-            new(new SingleDbContextScopeFactory(NewDbContext), verifier,
+            IDiagnosticEventLog? diagnostics = null, ProtocolMetrics? metrics = null, IInterceptor? interceptor = null) =>
+            new(new SingleDbContextScopeFactory(() => NewDbContext(interceptor)), verifier,
                 diagnostics ?? new Lifecycle.RecordingDiagnosticEventLog(),
                 NullLogger<AcmeChallengeVerificationService>.Instance, metrics);
 

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
@@ -111,6 +112,19 @@ public sealed class CertificateRequest
     /// compatibility). Never null; all-null means everything is Unknown. A renewal starts with a copy.
     /// </summary>
     public CertificateMetadata Metadata { get; set; } = new();
+
+    /// <summary>The owner asked never to probe this certificate's endpoints. A renewal keeps it.</summary>
+    public bool ProbeExcluded { get; set; }
+
+    /// <summary>SHA-256 (lowercase hex) of the issued leaf's DER, for matching what an endpoint serves. Pipeline-only.</summary>
+    [JsonIgnore]
+    [StringLength(64)]
+    public string? LeafSha256 { get; set; }
+
+    /// <summary>SHA-256 of the paired PQC leaf's DER, when there is one. Pipeline-only.</summary>
+    [JsonIgnore]
+    [StringLength(64)]
+    public string? PqcLeafSha256 { get; set; }
 
     /// <summary>Key and signature algorithm for the leaf certificate. Defaults to <see cref="CertificateKeyAlgorithm.Rsa"/> when null.</summary>
     public CertificateKeyAlgorithm? KeyAlgorithm { get; set; }

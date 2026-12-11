@@ -17,6 +17,16 @@ else
 {
     <p>Server version: <strong>@version.Version</strong></p>
     <p>Build commit: @(version.Commit ?? "Unavailable")</p>
+    @if (version.Update is { } update)
+    {
+        <p data-test="update-state">
+            @UpdateText(update)
+            @if (update.State == UpdateCheckState.UpdateAvailable && update.ReleaseUrl is { } releaseUrl)
+            {
+                @(" ")<a href="@releaseUrl" target="_blank" rel="noopener noreferrer">Read the release notes</a>
+            }
+        </p>
+    }
     <h2>Release notes</h2>
     @if (version.ReleaseNotes is null)
     {
@@ -31,6 +41,20 @@ else
 @code {
     private ServerVersionResponse? version;
     private bool error;
+
+    internal static string UpdateText(UpdateCheckInfo update) => update.State switch
+    {
+        UpdateCheckState.Disabled => "Update check is off (an administrator can turn it on in Settings).",
+        UpdateCheckState.Development => "Development build: not compared with releases.",
+        UpdateCheckState.Unreachable => $"Could not reach the release feed (last success: {When(update.LastSuccessUtc)}).",
+        UpdateCheckState.UpToDate => $"Up to date (latest {update.LatestVersion}).",
+        UpdateCheckState.UpdateAvailable => $"Qertum {update.LatestVersion} is available. Upgrade by pulling the new image.",
+        _ => update.State.ToString()
+    };
+
+    private static string When(DateTime? utc) => utc is { } value
+        ? value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC"
+        : "never";
 
     protected override async Task OnInitializedAsync()
     {

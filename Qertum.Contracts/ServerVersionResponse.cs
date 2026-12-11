@@ -4,4 +4,8 @@ namespace Qertum.Services;
 public sealed record ServerVersionResponse(
     string Version,
     string? Commit,
-    string? ReleaseNotes);
+    string? ReleaseNotes)
+{
+    /// <summary>The optional update check's state; null where the server does not report it.</summary>
+    public UpdateCheckInfo? Update { get; init; }
+}

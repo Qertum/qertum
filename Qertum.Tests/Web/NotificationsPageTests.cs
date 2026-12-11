@@ -18,7 +18,8 @@ public sealed class NotificationsPageTests : IDisposable
     private const string Subscriptions = """
         [{"id":"6f9f3c1e-1111-4222-8333-444455556666","name":"expiry","family":"Notice","eventsJson":"[]","isEnabled":true,
           "targets":[{"channel":"Webhook","id":"6f9f3c1e-2222-4222-8333-444455556666","url":"https://hooks.example.com/x","hasSecret":true,"isEnabled":true},
-                     {"channel":"Email","id":"6f9f3c1e-3333-4222-8333-444455556666","recipients":["pki@example.com"],"includeCertificateContact":true,"isEnabled":true}]}]
+                     {"channel":"Email","id":"6f9f3c1e-3333-4222-8333-444455556666","recipients":["pki@example.com"],"includeCertificateContact":true,"isEnabled":true},
+                     {"channel":"Slack","id":"6f9f3c1e-6666-4222-8333-444455556666","hasUrl":true,"maskedUrl":"hooks.slack.com/services/T0ABC/B0DEF/••••","isEnabled":true}]}]
         """;
 
     private sealed class Stub(bool emailAvailable, List<(HttpMethod Method, string Path, string? Body)> log) : HttpMessageHandler
@@ -26,14 +27,14 @@ public sealed class NotificationsPageTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            lock (log) log.Add((request.Method, request.RequestUri!.AbsolutePath, body));
+            lock (log) log.Add((request.Method, request.RequestUri!.PathAndQuery, body));
             var json = request.RequestUri!.AbsolutePath switch
             {
                 "/v1/notifications/subscriptions" when request.Method == HttpMethod.Post =>
                     """{"id":"6f9f3c1e-4444-4222-8333-444455556666","name":"new","family":"Issuer","eventsJson":"[]","isEnabled":true,"targets":[]}""",
                 "/v1/notifications/subscriptions" => Subscriptions,
                 "/v1/notifications/channels" => emailAvailable
-                    ? """[{"kind":"Webhook","available":true},{"kind":"Email","available":true,"plainText":true}]"""
+                    ? """[{"kind":"Webhook","available":true},{"kind":"Email","available":true,"plainText":true},{"kind":"Slack","available":true}]"""
                     : """[{"kind":"Webhook","available":true},{"kind":"Email","available":false,"reason":"Email notifications are not configured on this server."}]""",
                 "/v1/notifications/deliveries" => """[{"id":"6f9f3c1e-5555-4222-8333-444455556666","subscriptionId":"6f9f3c1e-1111-4222-8333-444455556666","targetId":"6f9f3c1e-3333-4222-8333-444455556666","channel":"Email","eventType":"CertificateExpiring","resourceName":"www.example.com","status":"Failed","attemptCount":5,"nextAttemptAfterUtc":"2026-11-25T10:00:00Z","lastErrorMessage":"SMTP 550: no","createdAtUtc":"2026-11-25T09:00:00Z"}]""",
                 "/v1/webhook-destinations" => """{"publicMode":"AnyPublic","initialized":true,"rules":[]}""",
@@ -73,7 +74,7 @@ public sealed class NotificationsPageTests : IDisposable
         Assert.NotNull(cut.Find("#notifications-tab-subscriptions"));
         Assert.NotNull(cut.Find("#notifications-tab-webhook"));
         Assert.NotNull(cut.Find("#notifications-tab-email"));
-        Assert.Equal(["webhook", "email"], cut.FindAll("[data-test='channel-badge']").Select(b => b.TextContent.Trim()));
+        Assert.Equal(["webhook", "email", "slack"], cut.FindAll("[data-test='channel-badge']").Select(b => b.TextContent.Trim()));
         Assert.DoesNotContain("pki@example.com", cut.Find("table").TextContent);
     }
 
@@ -171,6 +172,88 @@ public sealed class NotificationsPageTests : IDisposable
         Assert.Contains("\"url\":\"https://hooks.example.com/new\"", body);
         Assert.Contains("\"channel\":\"Email\"", body);
         Assert.Contains("\"recipients\":[\"a@example.com\",\"b@example.com\"]", body);
+    }
+
+    [Fact]
+    public void TheSlackTabShowsSlackDeliveries()
+    {
+        var (context, log) = NewContext();
+        var cut = context.Render<NotificationsPage>();
+        cut.WaitForAssertion(() => Assert.Contains("expiry", cut.Markup));
+
+        cut.Find("#notifications-tab-slack").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(log, r => r.Path.StartsWith("/v1/notifications/deliveries", StringComparison.Ordinal)
+            && r.Path.Contains("channel=Slack", StringComparison.Ordinal)));
+        cut.WaitForAssertion(() => Assert.Contains("Recent Slack deliveries", cut.Markup, StringComparison.Ordinal));
+        Assert.DoesNotContain("webhook deliveries", cut.Markup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(NotificationChannelKind.Webhook, "Webhook delivery: Delivered")]
+    [InlineData(NotificationChannelKind.Email, "Email delivery: Delivered")]
+    [InlineData(NotificationChannelKind.Slack, "Slack delivery: Delivered")]
+    public void TheTimelineNamesEachDeliveryByItsChannel(NotificationChannelKind channel, string expected) =>
+        Assert.Equal(expected, Qertum.Web.Components.Shared.CertificateTimeline.Describe(
+            new TimelineEntry { Kind = TimelineEntryKind.WebhookDelivery, Channel = channel, Action = "Delivered" }));
+
+    [Fact]
+    public void AddSlackOffersAPasswordFieldForTheUrl()
+    {
+        var (context, _) = NewContext();
+        var cut = context.Render<NotificationsPage>();
+        cut.WaitForAssertion(() => Assert.Contains("expiry", cut.Markup));
+        cut.Find("[data-test='new-subscription']").Click();
+
+        cut.Find("[data-test='add-slack']").Click();
+
+        var input = cut.Find("[data-test='slack-url']");
+        Assert.Equal("password", input.GetAttribute("type"));
+        Assert.Equal("off", input.GetAttribute("autocomplete"));
+        Assert.NotNull(cut.Find("[data-test='target-slack']"));
+    }
+
+    [Fact]
+    public void AnExistingSlackTargetShowsOnlyTheMaskAndKeepsTheUrlWhenLeftEmpty()
+    {
+        var (context, log) = NewContext();
+        var cut = context.Render<NotificationsPage>();
+        cut.WaitForAssertion(() => Assert.Contains("expiry", cut.Markup));
+        cut.FindAll("button").First(b => b.TextContent.Contains("Edit", StringComparison.Ordinal)).Click();
+
+        Assert.Contains("leave blank to keep", cut.Find("[aria-label='Signing secret']").GetAttribute("placeholder"), StringComparison.Ordinal);
+        var target = cut.Find("[data-test='target-slack']");
+        Assert.Contains("hooks.slack.com/services/T0ABC/B0DEF/••••", target.TextContent);
+        var input = cut.Find("[data-test='slack-url']");
+        Assert.True(string.IsNullOrEmpty(input.GetAttribute("value")));
+        Assert.Contains("keep", input.GetAttribute("placeholder"), StringComparison.OrdinalIgnoreCase);
+
+        cut.Find("[data-test='notification-apply']").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(log, r => r.Method == HttpMethod.Put));
+        var body = log.Single(r => r.Method == HttpMethod.Put).Body!;
+        Assert.Contains("\"channel\":\"Slack\"", body);
+        Assert.Contains("\"id\":\"6f9f3c1e-6666-4222-8333-444455556666\"", body);
+        Assert.DoesNotContain("\"url\":\"", body.Split("\"channel\":\"Slack\"")[1]);
+    }
+
+    [Fact]
+    public void ANewSlackUrlIsSent()
+    {
+        var (context, log) = NewContext();
+        var cut = context.Render<NotificationsPage>();
+        cut.WaitForAssertion(() => Assert.Contains("expiry", cut.Markup));
+        cut.Find("[data-test='new-subscription']").Click();
+        cut.Find("[data-test='name']").Change("slack");
+        cut.Find("[data-test='add-slack']").Click();
+        cut.Find("[data-test='slack-url']").Change("https://hooks.slack.com/services/T0ABC/B0DEF/secret123");
+
+        cut.Find("[data-test='notification-apply']").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(log, r => r.Method == HttpMethod.Post && r.Path == "/v1/notifications/subscriptions"));
+        Assert.Contains("\"url\":\"https://hooks.slack.com/services/T0ABC/B0DEF/secret123\"",
+            log.Single(r => r.Method == HttpMethod.Post).Body!);
+        Assert.DoesNotContain("secret123", cut.Markup);
     }
 
     [Fact]

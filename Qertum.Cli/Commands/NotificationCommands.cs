@@ -9,7 +9,7 @@ namespace Qertum.Cli.Commands;
 
 /// <summary>
 /// <c>qca notifications</c>: subscriptions that pick an event family once and deliver it to one or more targets, each
-/// on its own channel (webhook, email), plus test sends, delivery history and channel availability.
+/// on its own channel (webhook, email, Slack), plus test sends, delivery history and channel availability.
 /// </summary>
 internal static class NotificationCommands
 {
@@ -18,7 +18,7 @@ internal static class NotificationCommands
 
     private static readonly string[] AllEvents = [.. WellKnownWebhookEvents.All.Order(StringComparer.Ordinal)];
 
-    private static readonly string[] Channels = ["webhook", "email"];
+    private static readonly string[] Channels = ["webhook", "email", "slack"];
 
     private static readonly string EventsByFamily = string.Join("; ",
         Enum.GetValues<WebhookEventFamily>().Select(f =>
@@ -26,7 +26,7 @@ internal static class NotificationCommands
 
     private const string ListHelp =
         "List notification subscriptions.\n\n" +
-        "Read-only. One line per subscription: id, name, family, events ('all' means the whole family), whether it is enabled, and its targets (webhook URL host, number of email recipients). Never prints a secret or an email address; use 'get' for the addresses.\n" +
+        "Read-only. One line per subscription: id, name, family, events ('all' means the whole family), whether it is enabled, and its targets (webhook URL host, number of email recipients, slack). Never prints a secret or an email address; use 'get' for the addresses.\n" +
         "Needs: settings.edit.\n" +
         "Exit codes: 0 listed (also when there are none); 1 not signed in, or the call failed (403 means you lack settings.edit).\n" +
         "Output: --output json prints the subscriptions with their targets as an array (never a secret, only hasSecret).\n" +
@@ -34,7 +34,7 @@ internal static class NotificationCommands
 
     private const string GetHelp =
         "Show one notification subscription with every target.\n\n" +
-        "Read-only. Prints the subscription and, per target, its id, channel, whether it is enabled, and the webhook URL (and whether a secret is set) or the email recipients.\n" +
+        "Read-only. Prints the subscription and, per target, its id, channel, whether it is enabled, and the webhook URL (and whether a secret is set), the email recipients, or the masked Slack URL.\n" +
         "Needs: settings.edit.\n" +
         "Exit codes: 0 shown; 1 not signed in, no subscription with that id, or the call failed.\n" +
         "Output: --output json prints the subscription object.\n" +
@@ -42,7 +42,7 @@ internal static class NotificationCommands
 
     private const string CreateHelp =
         "Create a notification subscription.\n\n" +
-        "Creates a subscription to one event family (or -e events within it). It delivers nothing until you add targets: 'qca notifications targets add webhook|email <id>'. A subscription has at most 10 targets.\n" +
+        "Creates a subscription to one event family (or -e events within it). It delivers nothing until you add targets: 'qca notifications targets add webhook|email|slack <id>'. A subscription has at most 10 targets.\n" +
         "Needs: settings.edit.\n" +
         "Exit codes: 0 created; 1 not signed in, an event outside the family, the server refused the input, or the call failed.\n" +
         "Output: the new subscription as key/value lines; --output json prints it as an object.\n" +
@@ -101,7 +101,7 @@ internal static class NotificationCommands
         subscriptions.Subcommands.Add(BuildDelete(apiUrlOption, identityUrlOption, tokenOption));
         subscriptions.Subcommands.Add(BuildTest(apiUrlOption, identityUrlOption, tokenOption, outputOption));
 
-        var cmd = new Command("notifications", "Notification subscriptions, their webhook and email targets, deliveries and channels");
+        var cmd = new Command("notifications", "Notification subscriptions, their webhook, email and Slack targets, deliveries and channels");
         cmd.Subcommands.Add(subscriptions);
         cmd.Subcommands.Add(NotificationTargetCommands.Build(apiUrlOption, identityUrlOption, tokenOption, outputOption));
         cmd.Subcommands.Add(BuildDeliveries(apiUrlOption, identityUrlOption, tokenOption, outputOption));
@@ -109,16 +109,17 @@ internal static class NotificationCommands
         return cmd;
     }
 
-    private static NotificationChannelKind? ParseChannel(string? value) => value switch
+    internal static NotificationChannelKind? ParseChannel(string? value) => value switch
     {
         "webhook" => NotificationChannelKind.Webhook,
         "email" => NotificationChannelKind.Email,
+        "slack" => NotificationChannelKind.Slack,
         _ => null
     };
 
     private static Option<string?> ChannelOption(string description)
     {
-        var option = new Option<string?>("--channel") { Description = $"{description} Choices: webhook, email. Default: all channels" };
+        var option = new Option<string?>("--channel") { Description = $"{description} Choices: webhook, email, slack. Default: all channels" };
         option.AcceptOnlyFromAmong(Channels);
         return option;
     }
@@ -220,7 +221,7 @@ internal static class NotificationCommands
                 }, ct);
                 if (result.GetValue(outputOption) == "json") return CliApi.PrintJson(created);
                 Print(created);
-                Console.WriteLine($"next     qca notifications targets add webhook|email {created.Id} ...");
+                Console.WriteLine($"next     qca notifications targets add webhook|email|slack {created.Id} ...");
                 return 0;
             });
         });
@@ -457,12 +458,13 @@ internal static class NotificationCommands
         }
     }
 
-    /// <summary>Targets without personal data: webhook URL host, email recipient count.</summary>
+    /// <summary>Targets without personal data: webhook URL host, email recipient count, slack.</summary>
     internal static string DescribeTargets(NotificationSubscription subscription) =>
         string.Join(", ", subscription.Targets.Select(t => (t switch
         {
             WebhookTarget w => "webhook " + (Uri.TryCreate(w.Url, UriKind.Absolute, out var u) ? u.Host : "?"),
             EmailTarget e => $"email {e.Recipients.Count} recipient{(e.Recipients.Count == 1 ? "" : "s")}",
+            SlackTarget => "slack",
             _ => t.Channel.ToString().ToLowerInvariant()
         }) + (t.IsEnabled ? "" : " (off)")));
 
@@ -484,6 +486,9 @@ internal static class NotificationCommands
                 case EmailTarget e:
                     Console.WriteLine($"target   {t.Id}  email    {state}  {CliApi.Trunc(string.Join(", ", e.Recipients), 400)}" +
                                       (e.IncludeCertificateContact ? "  (+ certificate contact)" : ""));
+                    break;
+                case SlackTarget k:
+                    Console.WriteLine($"target   {t.Id}  slack    {state}  {k.MaskedUrl ?? "(no URL)"}");
                     break;
             }
         }

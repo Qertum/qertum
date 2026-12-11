@@ -31,6 +31,9 @@ public sealed class AcmeChallengeVerifier(
     IAcmeDnsResolver dnsResolver,
     ILogger<AcmeChallengeVerifier> logger) : IAcmeChallengeVerifier
 {
+    /// <summary>Where the guarded handler's connect callback leaves the address it connected to.</summary>
+    internal static readonly HttpRequestOptionsKey<System.Net.IPAddress> ConnectedAddressKey = new("qertum.acme.connected-address");
+
     public async Task<AcmeVerificationResult> VerifyHttp01Async(
         string domain,
         string token,
@@ -54,7 +57,8 @@ public sealed class AcmeChallengeVerifier(
             var actual = body.Trim();
 
             if (string.Equals(actual, expected, StringComparison.Ordinal))
-                return AcmeVerificationResult.Valid;
+                return AcmeVerificationResult.ValidFrom(
+                    response.RequestMessage?.Options.TryGetValue(ConnectedAddressKey, out var connected) == true ? connected : null);
 
             if (logger.IsEnabled(LogLevel.Debug))
             {

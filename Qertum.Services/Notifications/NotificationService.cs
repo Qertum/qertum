@@ -380,6 +380,13 @@ internal sealed class NotificationService(
                 Recipients = [.. email.Recipients],
                 IncludeCertificateContact = email.IncludeCertificateContact
             },
+            // Validation requires a URL for a new target; never store an empty one.
+            SaveSlackTargetRequest slack => new SlackTarget
+            {
+                Url = string.IsNullOrEmpty(slack.Url)
+                    ? throw new ArgumentException("A new Slack target needs its URL.", nameof(request))
+                    : slack.Url
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(request), request.GetType().Name, "Unknown target kind.")
         };
         target.Id = new NotificationTargetId(Guid.NewGuid());
@@ -406,18 +413,24 @@ internal sealed class NotificationService(
                 email.Recipients = [.. wanted.Recipients];
                 email.IncludeCertificateContact = wanted.IncludeCertificateContact;
                 break;
+            case (SlackTarget slack, SaveSlackTargetRequest wanted):
+                // null = keep the stored URL (the Web editor and qca never see it); it cannot be cleared
+                if (!string.IsNullOrEmpty(wanted.Url))
+                    slack.Url = wanted.Url;
+                break;
         }
     }
 
     /// <summary>
     /// The audit detail: family and each target as channel plus a non-personal description. Never a secret, never an
-    /// email address (the audit log is immutable and cannot honour erasure).
+    /// email address, never a Slack URL or its ids (the audit log is immutable and cannot honour erasure).
     /// </summary>
     internal static string Describe(NotificationSubscription subscription) =>
         $"family={subscription.Family}; targets=" + string.Join(",", subscription.Targets.Select(t => t switch
         {
             WebhookTarget webhook => "webhook:" + (Uri.TryCreate(webhook.Url, UriKind.Absolute, out var uri) ? uri.Host : "?"),
             EmailTarget email => $"email:{email.Recipients.Count} recipients",
+            SlackTarget => "slack",
             _ => t.Channel.ToString().ToLowerInvariant()
         }));
 

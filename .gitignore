@@ -317,10 +317,6 @@ paket-files/
 __pycache__/
 *.pyc
 
-# Cake - Uncomment if you are using it
-# tools/**
-# !tools/packages.config
-
 # Tabs Studio
 *.tss
 
@@ -371,3 +367,6 @@ secrets.json
 
 # macOS
 .DS_Store
+
+# Development downloads (the pinned geolocation database in .cache/geoip/)
+/.cache/

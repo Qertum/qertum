@@ -365,6 +365,39 @@ public sealed class SetTwoPersonApprovalRequest
     public bool? Enabled { get; init; }
 }
 
+/// <summary>Body of <c>PUT /v1/settings/update-check</c> (admin only).</summary>
+public sealed class SetUpdateCheckRequest
+{
+    /// <summary>True: check the release feed for newer versions. False: never contact it. Required.</summary>
+    public bool? Enabled { get; init; }
+}
+
+/// <summary>Body of <c>PUT /v1/settings/probe</c> (admin only): replaces every probe setting.</summary>
+public sealed class ProbeSettingsRequest
+{
+    /// <summary>Probing on or off. Required.</summary>
+    public bool? Enabled { get; init; }
+
+    /// <summary>CIDRs (or single addresses) the probe may connect to; at most 50. Empty or omitted: nothing.</summary>
+    public List<string>? AllowedNetworks { get; init; }
+
+    /// <summary>DNS names or suffixes (such as <c>.corp.example</c>) a probed name must match; at most 50. Empty: any name.</summary>
+    public List<string>? AllowedNames { get; init; }
+
+    /// <summary>Ports to probe, 1 to 10 distinct values in 1–65535. Omitted: 443.</summary>
+    public List<int>? Ports { get; init; }
+}
+
+/// <summary>The endpoint probe settings.</summary>
+public sealed record ProbeSettingsResponse(bool Enabled, IReadOnlyList<string> AllowedNetworks, IReadOnlyList<string> AllowedNames, IReadOnlyList<int> Ports);
+
+/// <summary>Body of <c>PUT /v1/settings/est-peer-recording</c> (admin only).</summary>
+public sealed class SetEstPeerRecordingRequest
+{
+    /// <summary>True: record the EST enrolling device's IP address. False: record none. Required.</summary>
+    public bool? Enabled { get; init; }
+}
+
 /// <summary>Body of <c>PUT /v1/settings/pqc-stage</c>. <see cref="Stage"/> is required.</summary>
 public sealed class SetPqcStageRequest
 {

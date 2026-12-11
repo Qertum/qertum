@@ -116,6 +116,11 @@ public static class QueueConsumerOptionsExtensions
             .Validate(o => o.CheckIntervalMinutes is >= 1 and <= 1440, "CrlRefresh:CheckIntervalMinutes must be between 1 and 1440.")
             .Validate(o => o.RefreshAtFraction is > 0 and < 1, "CrlRefresh:RefreshAtFraction must be greater than 0 and less than 1.")
             .ValidateOnStart();
+        services.AddOptions<UpdateCheck.UpdateCheckOptions>()
+            .BindConfiguration(UpdateCheck.UpdateCheckOptions.SectionName)
+            .Validate(o => UpdateCheck.UpdateCheckOptions.Problem(o) is null,
+                "UpdateCheck:FeedUrl must be an absolute https URL and UpdateCheck:IntervalHours between 1 and 168.")
+            .ValidateOnStart();
         services.AddOptions<NoticesOptions>()
             .BindConfiguration(NoticesOptions.SectionName)
             .Validate(o => o.CheckIntervalMinutes is >= 1 and <= 1440, "Notices:CheckIntervalMinutes must be between 1 and 1440.")
@@ -128,6 +133,16 @@ public static class QueueConsumerOptionsExtensions
         services.AddOptions<Qertum.Services.AuditLogOptions>()
             .BindConfiguration(Qertum.Services.AuditLogOptions.SectionName)
             .Validate(o => o.Checkpoint.IntervalMinutes is >= 1 and <= 1440, "AuditLog:Checkpoint:IntervalMinutes must be between 1 and 1440.")
+            .ValidateOnStart();
+        services.AddOptions<DeploymentTrackingOptions>()
+            .BindConfiguration(DeploymentTrackingOptions.SectionName)
+            .Validate(o => o.ObservationRetentionDays is >= 1 and <= 3650,
+                "DeploymentTracking:ObservationRetentionDays must be between 1 and 3650.")
+            .ValidateOnStart();
+        services.AddOptions<Qertum.Services.Deployment.Probe.EndpointProbeOptions>()
+            .BindConfiguration(Qertum.Services.Deployment.Probe.EndpointProbeOptions.SectionName)
+            .Validate(o => Qertum.Services.Deployment.Probe.EndpointProbeOptions.Problem(o) is null,
+                "DeploymentTracking:Probe: IntervalHours 1-720, CheckIntervalMinutes 1-1440, MaxConcurrency 1-32, ConnectTimeoutSeconds 1-60, MaxProbesPerMinute 1-6000.")
             .ValidateOnStart();
         services.AddOptions<AcmeExpiryCleanupOptions>()
             .BindConfiguration(AcmeExpiryCleanupOptions.SectionName)
