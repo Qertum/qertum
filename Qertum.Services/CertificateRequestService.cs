@@ -987,8 +987,8 @@ public sealed class CertificateRequestService(
 
     public async Task<IReadOnlyList<CertificateRequest>> GetCertsNeedingAutoRenewalAsync(int daysBeforeExpiry, CancellationToken cancellationToken = default)
     {
-        var threshold = _clock.GetUtcNow().UtcDateTime.AddDays(daysBeforeExpiry);
         var now = _clock.GetUtcNow().UtcDateTime;
+        var threshold = now.AddDays(daysBeforeExpiry);
 
         var activeRenewalSourceIds = dbContext.CertificateRequests
             .Where(r => r.RenewedFromId.HasValue &&
@@ -1000,15 +1000,19 @@ public sealed class CertificateRequestService(
         // one too: it has no template, and leaving it out let auto-renewal replace the trust anchor unattended.
         var caTypeKeys = await CaCertificateTypes.KeysAsync(dbContext, cancellationToken);
 
-        return await dbContext.CertificateRequests
+        var candidates = await dbContext.CertificateRequests
             .Where(r => r.Status == CertificateRequestStatus.Issued &&
-                        r.ValidTo.HasValue &&
+                        r.ValidFrom.HasValue && r.ValidTo.HasValue &&
                         r.ValidTo.Value > now &&
                         r.ValidTo.Value <= threshold &&
                         r.CsrPem == null &&
                         !caTypeKeys.Contains(r.Type!) &&
                         !activeRenewalSourceIds.Contains(r.Id))
             .ToListAsync(cancellationToken);
+
+        // Keep the indexed expiry window in SQL. Comparing elapsed and remaining time
+        // avoids rounding the midpoint, even for an odd number of ticks.
+        return candidates.Where(r => now - r.ValidFrom!.Value >= r.ValidTo!.Value - now).ToList();
     }
 
     public Task<CertificateRequest?> UpdateAsync(CertificateRequestId id, CertificateRequest request, string performedBy, CancellationToken cancellationToken = default)

@@ -3,6 +3,7 @@ using Qertum.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Qertum.Tests;
 
@@ -1137,6 +1138,56 @@ public sealed class CertificateRequestServiceTests
         Assert.Null(result);
     }
 
+    [Theory]
+    [InlineData(6, 30, 3)]
+    [InlineData(45, 30, 22.5)]
+    [InlineData(64, 30, 34)]
+    [InlineData(365, 30, 335)]
+    [InlineData(6, 1, 5)]
+    public async Task GetCertsNeedingAutoRenewalAsync_FirstEligibleInstant(int lifetime, int lead, double age)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new FakeTimeProvider();
+        await using var scope = await CreateTestScopeAsync(new NullAuditLogService(), clock);
+        var start = clock.GetUtcNow().UtcDateTime;
+        var leaf = new CertificateRequest
+        {
+            CommonName = "short.example.com", Type = "WebServer", RequestedBy = "alice",
+            Status = CertificateRequestStatus.Issued, ValidFrom = start, ValidTo = start.AddDays(lifetime)
+        };
+        scope.DbContext.CertificateRequests.Add(leaf);
+        await scope.DbContext.SaveChangesAsync(ct);
+
+        clock.Advance(TimeSpan.FromDays(age) - TimeSpan.FromTicks(1));
+        Assert.Empty(await scope.Service.GetCertsNeedingAutoRenewalAsync(lead, ct));
+        clock.Advance(TimeSpan.FromTicks(1));
+        Assert.Equal(leaf.Id, Assert.Single(await scope.Service.GetCertsNeedingAutoRenewalAsync(lead, ct)).Id);
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(-1, null)]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(-6, 0)]
+    public async Task GetCertsNeedingAutoRenewalAsync_SkipsInvalidOrExpiredDates(int? start, int? end)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new FakeTimeProvider();
+        await using var scope = await CreateTestScopeAsync(new NullAuditLogService(), clock);
+        var now = clock.GetUtcNow().UtcDateTime;
+        scope.DbContext.CertificateRequests.Add(new CertificateRequest
+        {
+            CommonName = "invalid.example.com", Type = "WebServer", RequestedBy = "alice",
+            Status = CertificateRequestStatus.Issued,
+            ValidFrom = start.HasValue ? now.AddDays(start.Value) : null,
+            ValidTo = end.HasValue ? now.AddDays(end.Value) : null
+        });
+        await scope.DbContext.SaveChangesAsync(ct);
+
+        Assert.Empty(await scope.Service.GetCertsNeedingAutoRenewalAsync(30, ct));
+    }
+
     [Fact]
     public async Task GetCertsNeedingAutoRenewalAsync_ReturnsCertNearingExpiry()
     {
@@ -1153,7 +1204,7 @@ public sealed class CertificateRequestServiceTests
         await testScope.Service.MarkAsIssuedAsync(cert.Id, new GeneratedCertificate
         {
             CertificatePem = "pem", PrivateKeyPem = "key",
-            ValidFrom = DateTime.UtcNow, ValidTo = DateTime.UtcNow.AddDays(25)
+            ValidFrom = DateTime.UtcNow.AddDays(-30), ValidTo = DateTime.UtcNow.AddDays(25)
         }, TestActor, ct);
 
         var result = await testScope.Service.GetCertsNeedingAutoRenewalAsync(30, ct);
@@ -1176,7 +1227,7 @@ public sealed class CertificateRequestServiceTests
         await testScope.Service.MarkAsApprovedAsync(root.Id, TestActor, ct);
         await testScope.Service.MarkAsIssuedAsync(root.Id, new GeneratedCertificate
         {
-            CertificatePem = "pem", PrivateKeyPem = "key", ValidFrom = DateTime.UtcNow, ValidTo = DateTime.UtcNow.AddDays(25)
+            CertificatePem = "pem", PrivateKeyPem = "key", ValidFrom = DateTime.UtcNow.AddDays(-30), ValidTo = DateTime.UtcNow.AddDays(25)
         }, TestActor, ct);
 
         Assert.Empty(await testScope.Service.GetCertsNeedingAutoRenewalAsync(30, ct));
@@ -1198,7 +1249,7 @@ public sealed class CertificateRequestServiceTests
         await testScope.Service.MarkAsIssuedAsync(cert.Id, new GeneratedCertificate
         {
             CertificatePem = "pem", PrivateKeyPem = "key",
-            ValidFrom = DateTime.UtcNow, ValidTo = DateTime.UtcNow.AddDays(25)
+            ValidFrom = DateTime.UtcNow.AddDays(-30), ValidTo = DateTime.UtcNow.AddDays(25)
         }, TestActor, ct);
 
         // An existing Pending renewal already exists
@@ -1225,7 +1276,7 @@ public sealed class CertificateRequestServiceTests
         await testScope.Service.MarkAsIssuedAsync(cert.Id, new GeneratedCertificate
         {
             CertificatePem = "pem", PrivateKeyPem = "key",
-            ValidFrom = DateTime.UtcNow, ValidTo = DateTime.UtcNow.AddDays(25)
+            ValidFrom = DateTime.UtcNow.AddDays(-30), ValidTo = DateTime.UtcNow.AddDays(25)
         }, TestActor, ct);
 
         // Renewal exists and is already Issued
@@ -1259,7 +1310,7 @@ public sealed class CertificateRequestServiceTests
         await testScope.Service.MarkAsIssuedAsync(cert.Id, new GeneratedCertificate
         {
             CertificatePem = "pem", PrivateKeyPem = string.Empty,
-            ValidFrom = DateTime.UtcNow, ValidTo = DateTime.UtcNow.AddDays(25)
+            ValidFrom = DateTime.UtcNow.AddDays(-30), ValidTo = DateTime.UtcNow.AddDays(25)
         }, TestActor, ct);
 
         var result = await testScope.Service.GetCertsNeedingAutoRenewalAsync(30, ct);
@@ -2183,7 +2234,7 @@ public sealed class CertificateRequestServiceTests
     private static Task<TestScope> CreateTestScopeAsync() =>
         CreateTestScopeAsync(new NullAuditLogService());
 
-    private static async Task<TestScope> CreateTestScopeAsync(IAuditLogService auditLog)
+    private static async Task<TestScope> CreateTestScopeAsync(IAuditLogService auditLog, TimeProvider? timeProvider = null)
     {
         var ct = TestContext.Current.CancellationToken;
         var connection = new SqliteConnection("Data Source=:memory:");
@@ -2201,7 +2252,8 @@ public sealed class CertificateRequestServiceTests
         await dbContext.SaveChangesAsync(ct);
 
         return new TestScope(connection, dbContext, new CertificateRequestService(dbContext, auditLog, new NullWebhookService(),
-            new Qertum.Services.Policies.IssuancePolicyService(dbContext, new Qertum.Services.Policies.IssuancePolicyEvaluator())));
+            new Qertum.Services.Policies.IssuancePolicyService(dbContext, new Qertum.Services.Policies.IssuancePolicyEvaluator()),
+            timeProvider: timeProvider));
     }
 
     private sealed class TestScope(

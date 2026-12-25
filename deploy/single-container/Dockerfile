@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 # Build stage: restore + publish each runtime service into its own /app folder.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 WORKDIR /src
 ARG VERSION=dev
 ARG SOURCE_REVISION=
@@ -31,7 +31,7 @@ RUN if [ "$VERSION" = dev ]; then set --; else test -n "$SOURCE_REVISION" && set
 # address is ever sent to an online lookup service. DB-IP serves only recent months, so an old pin stops building:
 # the pin (URL and SHA-256) moves to a newer month in both Dockerfiles together.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS geoip
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS geoip
 ARG GEOIP_URL=https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz
 ARG GEOIP_SHA256=9d04994aff5295a26485012de9ef78510b62d2855f23b770f6934235afc12ae4
 RUN curl -fsSL --retry 3 "$GEOIP_URL" -o /tmp/geoip.mmdb.gz \
@@ -44,12 +44,12 @@ RUN curl -fsSL --retry 3 "$GEOIP_URL" -o /tmp/geoip.mmdb.gz \
 # Redis-compatible) replaced Redis, whose version 8 is offered only under RSALv2, SSPLv1 or AGPLv3.
 # No third-party apt repository is added to the runtime image. See "Bumping the base image" in the README.
 # ---------------------------------------------------------------------------
-FROM valkey/valkey:9.1@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e AS valkey
+FROM valkey/valkey:9.1@sha256:9ab374a75bc29ec827307db7fb922365ce1e0af211366a886cbf4cc1aa74d93b AS valkey
 
 # ---------------------------------------------------------------------------
 # Runtime stage: ASP.NET runtime + runit running Valkey and the five processes.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS runtime
 
 # runit supervises Valkey and the five .NET processes (it pulls in no Python, unlike the
 # supervisord it replaced); tini is PID 1 and reaps orphans; tpm2-tools is for the LocalTpm

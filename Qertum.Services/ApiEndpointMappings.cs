@@ -47,7 +47,7 @@ public static class ApiEndpointMappings
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Qertum.Services.ApiEndpointMappings")
-                .LogWarning("Could not record the retrieval of request {RequestId}: {Error}", requestId, ex.GetType().Name);
+                .LogWarning("Could not record the retrieval of request {RequestId}: {Error}", requestId.Value, ex.GetType().Name);
         }
     }
 

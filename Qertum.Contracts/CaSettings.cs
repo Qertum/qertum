@@ -106,7 +106,7 @@ public sealed class CaSettings
     public bool AutoRenewalEnabled { get; set; }
 
     /// <summary>
-    /// Number of days before expiry at which the auto-renewal scheduler triggers.
+    /// Maximum number of days before expiry for automatic renewal, capped at half the validity period.
     /// When <see langword="null"/>, uses <see cref="ExpiringSoonDays"/> as the threshold.
     /// </summary>
     public int? AutoRenewalDaysBeforeExpiry { get; set; }

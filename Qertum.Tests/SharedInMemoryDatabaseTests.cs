@@ -13,6 +13,29 @@ namespace Qertum.Tests;
 public sealed class SharedInMemoryDatabaseTests
 {
     [Fact]
+    public async Task MigratedCopies_KeepSeedDataAndIsolateWritesFromExistingAndFutureHosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = SharedInMemoryDatabase.CreateMigrated();
+        var second = SharedInMemoryDatabase.CreateMigrated();
+        using var writer = first.CreateContext();
+        Assert.NotEmpty(await writer.Database.GetAppliedMigrationsAsync(ct));
+        Assert.Empty(await writer.Database.GetPendingMigrationsAsync(ct));
+        Assert.True(await writer.CertificateTemplates.AnyAsync(ct));
+        writer.Settings.Add(new CaSettings { Id = 1, PqcStage = PqcStage.Off });
+        await writer.SaveChangesAsync(ct);
+
+        using var existing = second.CreateContext();
+        var third = SharedInMemoryDatabase.CreateMigrated();
+        using var future = third.CreateContext();
+        Assert.False(await existing.Settings.AnyAsync(ct));
+        Assert.False(await future.Settings.AnyAsync(ct));
+        GC.KeepAlive(first);
+        GC.KeepAlive(second);
+        GC.KeepAlive(third);
+    }
+
+    [Fact]
     public async Task ContextsFromDifferentScopes_UseDifferentConnectionsToTheSameDatabase()
     {
         var ct = TestContext.Current.CancellationToken;

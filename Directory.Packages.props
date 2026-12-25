@@ -10,19 +10,19 @@
   <ItemGroup>
     <!-- The AppHost is a plain Microsoft.NET.Sdk project since Aspire 17 made Aspire.AppHost.Sdk obsolete
          (ASPIRE012); these two replace the SDK. Keep every Aspire package on one version. -->
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Valkey" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Valkey" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
     <!-- Client libraries for the Valkey cache: StackExchange.Redis (MIT) speaks the protocol Valkey shares
          with Redis, and Aspire's client integration is built on it. Kept until Aspire supports Valkey's own
          .NET client (Valkey GLIDE); the cache server itself is Valkey. -->
-    <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.1" />
+    <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.2" />
   </ItemGroup>
 
   <!-- ASP.NET Core and EF Core (keep on one servicing version) -->
   <ItemGroup>
-    <PackageVersion Include="MailKit" Version="5.1.0" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="MaxMind.Db" Version="5.3.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.1" />
@@ -47,11 +47,11 @@
 
   <!-- OpenTelemetry: keep a compatible release line; instrumentation can ship separate patch releases. -->
   <ItemGroup>
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
   </ItemGroup>
 
   <!-- Serilog -->
@@ -66,7 +66,7 @@
 
   <!-- Identity -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
   </ItemGroup>
@@ -81,9 +81,9 @@
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageVersion Include="DnsClient" Version="1.8.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.5.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
     <!-- Valkey client; see the note on Aspire.StackExchange.Redis.DistributedCaching above. -->
-    <PackageVersion Include="StackExchange.Redis" Version="3.5.0" />
+    <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
   </ItemGroup>
 
@@ -94,9 +94,14 @@
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
-  <!-- Pinned transitive: StreamJsonRpc (via Aspire.Hosting) needs MessagePack 2.5.x (a minimum, not exact); 2.5.307 is
+  <!-- Pinned transitive: StreamJsonRpc (via Aspire.Hosting) needs MessagePack 2.5.x (a minimum, not exact); 2.5.315 is
        past the fixes for GHSA-hv8m-jj95-wg3x and GHSA-qhrr-8q5h-9q3h (2.5.303). Stay on 2.5.x: 3.x is a major. -->
   <ItemGroup>
-    <PackageVersion Include="MessagePack" Version="2.5.307" />
+    <PackageVersion Include="MessagePack" Version="2.5.315" />
+  </ItemGroup>
+
+  <!-- Aspire.Hosting still resolves YamlDotNet 18.1.0, affected by GHSA-r5w3-c3gf-w53h. -->
+  <ItemGroup>
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

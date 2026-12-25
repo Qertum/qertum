@@ -20,6 +20,14 @@ namespace Qertum.Tests;
 /// </remarks>
 internal sealed class SharedInMemoryDatabase
 {
+    private static readonly Lazy<SharedInMemoryDatabase> MigratedTemplate = new(() =>
+    {
+        var template = Create();
+        using var context = template.CreateContext();
+        context.Database.Migrate();
+        return template;
+    });
+
     private readonly SqliteConnection _anchor;
 
     private SharedInMemoryDatabase(string connectionString, SqliteConnection anchor)
@@ -29,6 +37,17 @@ internal sealed class SharedInMemoryDatabase
     }
 
     public string ConnectionString { get; }
+
+    /// <summary>Copies the migrated schema and built-in data into a private database for one API host.</summary>
+    public static SharedInMemoryDatabase CreateMigrated()
+    {
+        var template = MigratedTemplate.Value;
+        var database = Create();
+        // The source connection cannot be used concurrently. Each copy has its own anchor.
+        lock (template)
+            template._anchor.BackupDatabase(database._anchor);
+        return database;
+    }
 
     /// <summary>
     /// With <paramref name="createSchema"/>, also seeds the settings row at PQC stage Off unless

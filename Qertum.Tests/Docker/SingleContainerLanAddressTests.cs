@@ -45,11 +45,12 @@ public sealed partial class SingleContainerLanAddressTests
             image,
         ]);
 
+        using var requests = new RequestLogHandler(
+            new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true, CookieContainer = new CookieContainer() });
         try
         {
             await WaitHealthyAsync(container, ct);
-            using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true, CookieContainer = new CookieContainer() };
-            using var browser = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+            using var browser = new HttpClient(requests, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
             var webUrl = $"http://{host}:{web}";
             var identityUrl = $"http://{host}:{identity}";
 
@@ -87,7 +88,7 @@ public sealed partial class SingleContainerLanAddressTests
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException($"{ex.Message}\n--- container log (tail) ---\n{Tail(await container.LogsAsync(), 60)}", ex);
+            throw new InvalidOperationException($"{ex.Message}\n--- requests (UTC) ---\n{string.Join('\n', requests.Lines)}\n--- container log (tail) ---\n{Tail(await container.LogsAsync(), 60)}", ex);
         }
     }
 

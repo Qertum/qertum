@@ -62,7 +62,7 @@ internal sealed class UpdateCheckJobHandler(
         {
             status.LastError = CleanError(result.Error);
             summary = $"release feed unreachable: {status.LastError}";
-            logger.LogInformation("Update check could not read the release feed: {Reason}", status.LastError);
+            logger.LogInformation("Update check could not read the release feed: {Reason}", LogText.SingleLine(status.LastError));
         }
 
         await db.SaveChangesAsync(cancellationToken);

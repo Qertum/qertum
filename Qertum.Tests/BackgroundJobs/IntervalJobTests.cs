@@ -129,6 +129,65 @@ public sealed class IntervalJobTests
         Assert.Equal(1, await check.CertificateRequests.CountAsync(r => r.RenewedFromId == due.Id, Ct));
     }
 
+    [Theory]
+    [InlineData(true, null, 30, 3)]
+    [InlineData(false, 1, 30, 5)]
+    [InlineData(false, null, 2, 4)]
+    public async Task AutoRenewalJob_ShortLeafRenewsOnce(bool approve, int? lead, int dashboardDays, int dueAge)
+    {
+        await using var host = NewHost();
+        var leaf = IssuedExpiringIn(host, "short.example.com", 6);
+        leaf.ValidFrom = host.Clock.GetUtcNow().UtcDateTime;
+        await using (var db = host.Database.CreateContext())
+        {
+            db.Settings.Add(new CaSettings
+            {
+                Id = 1, PqcStage = PqcStage.Off, AutoRenewalEnabled = true, AutoRenewalAutoApprove = approve,
+                AutoRenewalDaysBeforeExpiry = lead, ExpiringSoonDays = dashboardDays
+            });
+            db.CertificateRequests.Add(leaf);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var scheduler = Scheduler(host, AutoRenewal);
+        var processor = Processor(host);
+        async Task SweepAsync(double days)
+        {
+            host.Clock.Advance(TimeSpan.FromDays(days));
+            Assert.NotNull(await scheduler.EnqueueOnceAsync(Ct));
+            Assert.True(await processor.RunOnceAsync(Ct));
+        }
+
+        if (!approve)
+        {
+            await SweepAsync(dueAge - 1);
+            await using var db = host.Database.CreateContext();
+            Assert.False(await db.CertificateRequests.AnyAsync(r => r.RenewedFromId != null, Ct));
+        }
+
+        await SweepAsync(approve ? dueAge : 1);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CertificateRequestDbContext>();
+            var renewal = await db.CertificateRequests.SingleAsync(r => r.RenewedFromId == leaf.Id, Ct);
+            Assert.Equal(approve ? CertificateRequestStatus.Approved : CertificateRequestStatus.Pending, renewal.Status);
+            if (approve)
+            {
+                var now = host.Clock.GetUtcNow().UtcDateTime;
+                var service = scope.ServiceProvider.GetRequiredService<ICertificateRequestService>();
+                var issued = await service.MarkAsIssuedAsync(renewal.Id, new GeneratedCertificate
+                {
+                    CertificatePem = "pem", PrivateKeyPem = "key", ValidFrom = now, ValidTo = now.AddDays(6)
+                }, "consumer", Ct);
+                Assert.Equal(CertificateRequestStatus.Issued, issued?.Status);
+            }
+        }
+
+        await SweepAsync(0.5);
+        await using var check = host.Database.CreateContext();
+        Assert.Equal(1, await check.CertificateRequests.CountAsync(r => r.RenewedFromId != null, Ct));
+    }
+
     [Fact]
     public async Task AutoRenewalJob_SwitchedOffWhileQueued_Skips()
     {

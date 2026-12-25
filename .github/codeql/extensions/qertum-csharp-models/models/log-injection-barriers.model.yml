@@ -1,0 +1,18 @@
+# Log-injection barriers: the value these return cannot start what looks like another log line, so a log message
+# built from it is not log forging (cs/log-forging). Columns: namespace, type, subtypes, name, signature, ext,
+# output, kind, provenance.
+#
+# Model only static methods, never an override: CodeQL resolves a virtual call to every override, so a barrier on a
+# strong ID's ToString() made every object.ToString() call in the code a barrier. Log a strong ID as id.Value
+# (a Guid, which CodeQL already treats as safe).
+extensions:
+  - addsTo:
+      pack: codeql/csharp-all
+      extensible: barrierModel
+    data:
+      # Line breaks become spaces (LogTextTests, AuditSingleLineTests).
+      - ["Qertum.Services", "LogText", false, "SingleLine", "(System.String)", "", "ReturnValue", "log-injection", "manual"]
+      - ["Qertum.Services", "LogText", false, "UrlOrigin", "(System.String)", "", "ReturnValue", "log-injection", "manual"]
+      - ["Qertum.Services", "SerilogAuditLogService", false, "SingleLine", "(System.String)", "", "ReturnValue", "log-injection", "manual"]
+      # Control characters become spaces (UpdateCheckJobHandlerTests).
+      - ["Qertum.QueueConsumer.UpdateCheck", "UpdateCheckJobHandler", false, "CleanError", "(System.String)", "", "ReturnValue", "log-injection", "manual"]

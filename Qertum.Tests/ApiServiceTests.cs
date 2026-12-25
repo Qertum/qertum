@@ -105,7 +105,7 @@ public sealed class ApiServiceTests
 {
     internal static WebApplicationFactory<ApiServiceProgram> CreateFactory(Action<IServiceCollection>? configureServices = null)
     {
-        var database = SharedInMemoryDatabase.Create();
+        var database = SharedInMemoryDatabase.CreateMigrated();
         return ConfiguredFactory.Create<ApiServiceProgram>(builder =>
         {
             builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Test");

@@ -66,6 +66,13 @@ Two multi-architecture images (linux/amd64 and linux/arm64), identical on three 
 - **Revocation publishing**: a CRL at `/crl` and an OCSP responder at `/ocsp`.
 - **Notifications** to webhooks (HMAC-signed) and email, with retries, and metrics through OpenTelemetry.
 
+## Cryptography
+
+Qertum designs no cryptographic algorithms of its own. It combines primitives from
+[BouncyCastle](https://www.bouncycastle.org/) and [.NET cryptography](https://learn.microsoft.com/en-us/dotnet/standard/security/cryptography-model)
+according to published standards and IETF drafts. On Linux, .NET uses [OpenSSL](https://openssl-library.org/).
+See [algorithms, standards and libraries](https://github.com/Qertum/qertum/wiki/Cryptography) for details.
+
 ## Architecture
 
 ![Qertum 1.2.0 architecture: services, integrations and manual CA trust hierarchy](docs/images/architecture.svg)

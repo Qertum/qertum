@@ -432,7 +432,7 @@ public static class EstEndpointMappings
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Qertum.Services.Est.EstEndpointMappings")
-                .LogWarning("Could not record the EST peer of request {RequestId}: {Error}", requestId, ex.GetType().Name);
+                .LogWarning("Could not record the EST peer of request {RequestId}: {Error}", requestId.Value, ex.GetType().Name);
         }
     }
 

@@ -1,0 +1,11 @@
+# CodeQL model pack: what CodeQL cannot see on its own about Qertum's code. GitHub's default setup reads every pack
+# under .github/codeql/extensions, and a local CodeQL run takes the same pack (--additional-packs=.github/codeql/extensions
+# --model-packs=qertum/csharp-models), so both judge the code alike. Model a function here only when its code really
+# does what the model says (each model names its test).
+name: qertum/csharp-models
+version: 0.0.1
+library: true
+extensionTargets:
+  codeql/csharp-all: "*"
+dataExtensions:
+  - models/**/*.yml

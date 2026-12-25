@@ -410,6 +410,7 @@ else
                                            @onchange="e => settings.AutoRenewalDaysBeforeExpiry = string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : int.TryParse(e.Value?.ToString(), out var v) ? v : settings.AutoRenewalDaysBeforeExpiry" />
                                     <div class="form-help">
                                         Leave blank to use the <em>Expiring soon</em> threshold (@settings.ExpiringSoonDays days).
+                                        Automatic renewal waits until at least halfway through each certificate’s validity period. This also applies to existing certificates. Pending requests are unchanged.
                                     </div>
                                 </div>
                             </div>
