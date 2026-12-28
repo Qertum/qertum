@@ -38,7 +38,10 @@ public sealed class TlsProber(TimeProvider timeProvider)
                         var sent = chain?.ChainPolicy.ExtraStore.Cast<X509Certificate2>()
                             .Where(c => !c.RawData.AsSpan().SequenceEqual(certificate.GetRawCertData()))
                             .Select(c => CertificateMatchData.Sha256Hex(c.RawData)).ToList() ?? [];
-                        served = new ServedCertificate(CertificateMatchData.Sha256Hex(certificate.GetRawCertData()), sent);
+                        served = new ServedCertificate(CertificateMatchData.Sha256Hex(certificate.GetRawCertData()), sent)
+                        {
+                            LeafNames = CertificateMatchData.Names(certificate.GetRawCertData())
+                        };
                     }
                     return true; // capture only: the probe reports, it does not trust
                 });

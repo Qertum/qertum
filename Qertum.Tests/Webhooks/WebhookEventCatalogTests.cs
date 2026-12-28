@@ -73,9 +73,9 @@ public sealed class WebhookEventCatalogTests
         Assert.Equal(4, WellKnownWebhookEvents.EventsFor(WebhookEventFamily.KeyAccess).Count);
         Assert.Equal(9, WellKnownWebhookEvents.EventsFor(WebhookEventFamily.Issuer).Count);
         Assert.Single(WellKnownWebhookEvents.EventsFor(WebhookEventFamily.BulkOperation));
-        Assert.Equal(4, WellKnownWebhookEvents.EventsFor(WebhookEventFamily.Notice).Count);
+        Assert.Equal(5, WellKnownWebhookEvents.EventsFor(WebhookEventFamily.Notice).Count);
         Assert.Single(WellKnownWebhookEvents.EventsFor(WebhookEventFamily.Audit));
         Assert.Equal(5, WellKnownWebhookEvents.EventsFor(WebhookEventFamily.Approval).Count);
-        Assert.Equal(57, WellKnownWebhookEvents.All.Count);
+        Assert.Equal(58, WellKnownWebhookEvents.All.Count);
     }
 }

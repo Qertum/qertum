@@ -16,12 +16,12 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209183824_AddDataSubjectErasures";
+    public override string LastMigrationId => "20261228100835_AddDeploymentAgents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("Qertum.Services.Acme.AcmeAccount", b =>
             {
@@ -841,7 +841,11 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_CertificateRequests_CommonName_Active")
                     .HasFilter("\"Status\" NOT IN ('Rejected', 'Revoked') AND (\"Type\" IS NULL OR \"Type\" <> 'RootCA') AND \"RenewedFromId\" IS NULL");
 
+                b.HasIndex("LeafSha256");
+
                 b.HasIndex("PolicyVersionId");
+
+                b.HasIndex("PqcLeafSha256");
 
                 b.HasIndex("PqcSerialNumber")
                     .IsUnique()
@@ -1039,6 +1043,44 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DataSubjectErasures");
             });
 
+        modelBuilder.Entity("Qertum.Services.DeploymentAgent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExcessPermissions")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("FirstReportUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("IntervalMinutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("LastReportUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Subject")
+                    .IsUnique();
+
+                b.ToTable("DeploymentAgents");
+            });
+
         modelBuilder.Entity("Qertum.Services.DeploymentObservation", b =>
             {
                 b.Property<Guid>("Id")
@@ -1093,6 +1135,65 @@ partial class CertificateRequestDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"Source\" = 'Probe'");
 
                 b.ToTable("DeploymentObservations");
+            });
+
+        modelBuilder.Entity("Qertum.Services.DeploymentReport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasMaxLength(45)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CertificateNames")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("CertificateRequestId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("LastSeenUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(253)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Port")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ReporterSubject")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SinceUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CertificateRequestId");
+
+                b.HasIndex("LastSeenUtc");
+
+                b.HasIndex("ReporterSubject", "Name", "Address", "Port")
+                    .IsUnique();
+
+                b.ToTable("DeploymentReports");
             });
 
         modelBuilder.Entity("Qertum.Services.Est.EstEnrollmentCredential", b =>

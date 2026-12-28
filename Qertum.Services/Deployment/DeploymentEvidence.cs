@@ -35,9 +35,10 @@ public sealed class DeploymentEvents(CertificateRequestDbContext db, IDeployment
     /// <summary>
     /// Records <paramref name="source"/> evidence through the recorder and raises first seen or location changed
     /// when this is the first evidence, or the first at this address. A repeat sighting raises nothing.
+    /// <paramref name="seenAtUtc"/> is for a report delivered late; null means now.
     /// </summary>
     public async Task RecordEvidenceAsync(CertificateRequestId id, DeploymentObservationSource source, IPAddress address,
-        string name, CancellationToken ct = default)
+        string name, CancellationToken ct = default, DateTime? seenAtUtc = null)
     {
         if (!DeploymentEvidence.IsEvidence(source))
             throw new ArgumentException("Only probe and acknowledgement sightings are deployment evidence.", nameof(source));
@@ -47,7 +48,7 @@ public sealed class DeploymentEvents(CertificateRequestDbContext db, IDeployment
         var hadAny = await evidence.AnyAsync(ct);
         var hadAddress = hadAny && await evidence.AnyAsync(o => o.Address == text, ct);
 
-        await recorder.RecordAsync(id, source, address, name, ct);
+        await recorder.RecordAsync(id, source, address, name, ct, seenAtUtc);
         if (hadAddress) return;
 
         var site = (await Sites.SiteService.LoadMatcherAsync(db, ct)).Match(address);

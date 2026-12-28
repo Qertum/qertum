@@ -927,6 +927,31 @@ public sealed class CertificateRequestsApiClient(HttpClient httpClient, TimeProv
         return true;
     }
 
+    /// <summary>Reports a certificate found in use, by fingerprint (<c>deployments.report</c>); the answer is its state.</summary>
+    public async Task<DeploymentReportResponse> ReportDeploymentAsync(DeploymentReportRequest body, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("v1/deployment-reports", body, Json.DeploymentReportRequest, cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return (await response.Content.ReadFromJsonAsync(Json.DeploymentReportResponse, cancellationToken))!;
+    }
+
+    /// <summary>The running deployment agents (<c>settings.edit</c>), those that need attention first.</summary>
+    public async Task<IReadOnlyList<DeploymentAgentInfo>> GetDeploymentAgentsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync("v1/deployment-agents", cancellationToken);
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.ListDeploymentAgentInfo, cancellationToken) ?? [];
+    }
+
+    /// <summary>Forgets an agent and its reports (<c>settings.edit</c>); false when there is none.</summary>
+    public async Task<bool> RemoveDeploymentAgentAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync($"v1/deployment-agents/{id}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        await response.EnsureSuccessOrThrowAsync(cancellationToken);
+        return true;
+    }
+
     /// <summary>Where issued, unexpired certificates are deployed (<c>certificates.view</c>); null filters mean any.</summary>
     public async Task<DeploymentMap> GetDeploymentMapAsync(IssuerId? issuerId = null, string? template = null, string? ownerTeam = null,
         DeploymentMapState? state = null, CancellationToken cancellationToken = default)

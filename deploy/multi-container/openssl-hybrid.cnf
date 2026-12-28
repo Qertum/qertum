@@ -1,0 +1,13 @@
+# OpenSSL policy for docker-compose.hybrid-tls.yml: TLS 1.3 with the hybrid key exchange X25519MLKEM768
+# (RFC 10024) and nothing else. It applies to every TLS connection of the service, incoming and outgoing.
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = hybrid_only
+
+[hybrid_only]
+MinProtocol = TLSv1.3
+Groups = X25519MLKEM768

@@ -34,6 +34,7 @@
     <!-- Keep transitive ASP.NET Core and cryptography packages on same servicing version. -->
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.1" />
+    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
     <!-- Microsoft.IdentityModel.Tokens brings 10.0.2, affected by CVE-2026-128145 (fixed in 10.0.16 and 11.0.1). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
@@ -89,7 +90,7 @@
 
   <!-- Testing -->
   <ItemGroup>
-    <PackageVersion Include="bunit" Version="2.15.2" />
+    <PackageVersion Include="bunit" Version="2.16.3" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>

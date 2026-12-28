@@ -44,7 +44,7 @@ BouncyCastle.Cryptography 2.7.0
   Licence: MIT
   Copyright © Legion of the Bouncy Castle Inc. 2000-2026
   https://www.bouncycastle.org/stable/nuget/csharp/website
-  In: AcmeService, ApiService, Cli, EstService, QueueConsumer, RestoreCheck, Web
+  In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
 
 DnsClient 1.8.0
   Licence: Apache-2.0
@@ -564,6 +564,12 @@ System.CommandLine 3.0.1
   https://github.com/dotnet/command-line-api
   In: Cli
 
+System.Diagnostics.EventLog 11.0.1
+  Licence: MIT
+  © Microsoft Corporation. All rights reserved.
+  https://dot.net/
+  In: Cli
+
 System.IdentityModel.Tokens.Jwt 8.19.2
   Licence: MIT
   © Microsoft Corporation. All rights reserved.
@@ -575,6 +581,12 @@ System.IO.Hashing 11.0.0
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
   In: AcmeService, ApiService, Cli, EstService, IdentityService, QueueConsumer, RestoreCheck, Web
+
+System.ServiceProcess.ServiceController 11.0.1
+  Licence: MIT
+  © Microsoft Corporation. All rights reserved.
+  https://dot.net/
+  In: Cli
 
 
 
@@ -5322,7 +5334,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 =========================================
 
---- Shipped with Microsoft.Bcl.Cryptography 11.0.1, Microsoft.Extensions.DependencyModel 11.0.1
+--- Shipped with Microsoft.Bcl.Cryptography 11.0.1, Microsoft.Extensions.DependencyModel 11.0.1, System.Diagnostics.EventLog 11.0.1, System.ServiceProcess.ServiceController 11.0.1
 
 .NET Runtime uses third-party libraries or other resources that may be
 distributed under licenses different than the .NET Runtime software.

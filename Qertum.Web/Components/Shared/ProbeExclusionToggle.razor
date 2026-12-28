@@ -2,12 +2,19 @@
 @* "Never probe this certificate": shown to everyone who can see the page; the API decides (the requester or
    certificates.manage), like the metadata card. Applies at once through its own endpoint. *@
 @inject CertificateRequestsApiClient CertificateRequestsApiClient
+@inject TimeProvider Clock
 
 <div class="detail-card animate-in mt-4" id="detail-probe" data-test="probe-card">
     <div class="detail-card-title d-flex align-items-center gap-2">
         <span class="bi bi-broadcast detail-card-icon cyan"></span>
         Endpoint probe
     </div>
+    @if (stillServed)
+    {
+        <div class="alert alert-warning" role="alert" data-test="still-served">
+            This certificate is @(Certificate.Status == CertificateRequestStatus.Revoked ? "revoked" : "expired"), but an endpoint still served it when the probe last looked. Install its replacement there.
+        </div>
+    }
     <div class="form-check form-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="never-probe" @key="renderKey"
                checked="@excluded" disabled="@saving" @onchange="OnChangedAsync" />
@@ -28,10 +35,30 @@
 
     private bool excluded;
     private bool saving;
+    private bool stillServed;
+    private CertificateRequestId? checkedId;
     private string? error;
     private int renderKey;
 
     protected override void OnParametersSet() => excluded = Certificate.ProbeExcluded;
+
+    /// <summary>Asks for the probe report only for a revoked or expired certificate; a failure hides the warning, never the page.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (checkedId == Certificate.Id) return;
+        checkedId = Certificate.Id;
+        stillServed = false;
+        if (Certificate.Status != CertificateRequestStatus.Revoked
+            && !(Certificate.Status == CertificateRequestStatus.Issued && Certificate.ValidTo <= Clock.GetUtcNow().UtcDateTime)) return;
+        try
+        {
+            stillServed = (await CertificateRequestsApiClient.GetProbeReportAsync(Certificate.Id))?.StillServedAfterEnd ?? false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            stillServed = false;
+        }
+    }
 
     private async Task OnChangedAsync(ChangeEventArgs args)
     {

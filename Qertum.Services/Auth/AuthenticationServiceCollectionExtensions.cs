@@ -71,6 +71,7 @@ public static class AuthenticationServiceCollectionExtensions
                     RoleClaimType = options.RoleClaimType,
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
+                TokenSignatures.Apply(jwt.TokenValidationParameters, options.TokenSignatures);
             });
 
         return options;

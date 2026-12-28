@@ -18,7 +18,7 @@ internal static class CertProbeCommands
 
         var showId = IdArg();
         var show = new Command("show",
-            "Show the probe results of a certificate: per name, address and port the state (Current, Stale, Other, Unreachable, NotAllowed), when it last changed and when it was checked; also whether it is probed at all and why not.\n" +
+            "Show the probe results of a certificate: per name, address and port the state (Current, Stale, Other, Unreachable, NotAllowed), when it last changed and when it was checked; also whether it is probed at all and why not, and a warning when a revoked or expired certificate is still served.\n" +
             "Read-only.\n" +
             "Needs: certificates.view.\n" +
             "Exit codes: 0 shown; 1 not signed in, request not found or a call failed.\n" +
@@ -95,6 +95,8 @@ internal static class CertProbeCommands
 
         if (!report.ProbingEnabled) await output.WriteLineAsync("Probing is switched off.");
         await output.WriteLineAsync(report.Probeable ? "Probeable: yes" : $"Not probeable: {report.NotProbeableReason}");
+        if (report.StillServedAfterEnd)
+            await output.WriteLineAsync("WARNING: this certificate is revoked or expired and an endpoint still serves it (state Current below).");
         foreach (var note in report.NotProbeableNames)
             await output.WriteLineAsync($"Not probed: {note.Name} ({note.Reason})");
         if (report.Targets.Count == 0)

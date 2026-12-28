@@ -18,7 +18,7 @@ public sealed class DataSubjectService(CertificateRequestDbContext db, TimeProvi
     public static readonly IReadOnlyList<string> ErasableStores =
     [
         "CertificateRequests", "NotificationTargets", "NotificationDeliveries", "AcmeAccounts",
-        "DeploymentObservations", "ProbeTargets", "AcmeChallenges"
+        "DeploymentObservations", "DeploymentReports", "ProbeTargets", "AcmeChallenges"
     ];
 
     /// <summary>Places outside the CA database that may hold the person's data; listed in every report.</summary>
@@ -103,6 +103,7 @@ public sealed class DataSubjectService(CertificateRequestDbContext db, TimeProvi
         if (q.Address is { } address)
         {
             counts["DeploymentObservations"] = await db.DeploymentObservations.Where(o => o.Address == address).ExecuteDeleteAsync(ct);
+            counts["DeploymentReports"] = await db.DeploymentReports.Where(r => r.Address == address).ExecuteDeleteAsync(ct);
             var targets = await db.ProbeTargets.Where(t => t.Address == address).Select(t => t.Id).ToListAsync(ct);
             await db.ProbeStateChanges.Where(c => targets.Contains(c.ProbeTargetId)).ExecuteDeleteAsync(ct);
             counts["ProbeTargets"] = await db.ProbeTargets.Where(t => targets.Contains(t.Id)).ExecuteDeleteAsync(ct);
@@ -211,6 +212,8 @@ public sealed class DataSubjectService(CertificateRequestDbContext db, TimeProvi
         {
             foreach (var o in await db.DeploymentObservations.AsNoTracking().Where(o => o.Address == address).ToListAsync(ct))
                 Add("DeploymentObservations", o.Id, "Address", address, o.Source.ToString(), o.LastSeenUtc, null);
+            foreach (var r in await db.DeploymentReports.AsNoTracking().Where(r => r.Address == address).ToListAsync(ct))
+                Add("DeploymentReports", r.Id, "Address", address, r.Name, r.LastSeenUtc, null);
             foreach (var t in await db.ProbeTargets.AsNoTracking().Where(t => t.Address == address).ToListAsync(ct))
                 Add("ProbeTargets", t.Id, "Address", address, t.Name, t.LastCheckedUtc, null);
             foreach (var c in await db.AcmeChallenges.AsNoTracking().Where(c => c.ValidatedAddress == address)

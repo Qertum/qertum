@@ -18,10 +18,11 @@ internal static class NoticeCommands
         "stalled" => NoticeKind.RenewalStalled,
         "failed" => NoticeKind.RenewalFailed,
         "not-deployed" => NoticeKind.RenewalNotDeployed,
+        "still-served" => NoticeKind.InvalidStillServed,
         _ => null
     };
 
-    private static readonly string[] Kinds = ["expiring", "stalled", "failed", "not-deployed"];
+    private static readonly string[] Kinds = ["expiring", "stalled", "failed", "not-deployed", "still-served"];
 
     public static Command Build(
         Option<string?> apiUrlOption, Option<string?> identityUrlOption, Option<string?> tokenOption, Option<string> outputOption)
@@ -42,12 +43,12 @@ internal static class NoticeCommands
         statusOption.AcceptOnlyFromAmong(Statuses);
         var kindOption = new Option<string?>("--kind")
         {
-            Description = $"Only this kind: expiring (nearing expiry, no renewal), stalled (renewal waiting for approval), failed (renewal rejected) or not-deployed (renewal issued but not seen deployed while the old certificate nears expiry). Choices: {string.Join(", ", Kinds)}. Default: all kinds."
+            Description = $"Only this kind: expiring (nearing expiry, no renewal), stalled (renewal waiting for approval), failed (renewal rejected), not-deployed (renewal issued but not seen deployed while the old certificate nears expiry) or still-served (revoked or expired, but an endpoint still serves it). Choices: {string.Join(", ", Kinds)}. Default: all kinds."
         };
         kindOption.AcceptOnlyFromAmong(Kinds);
 
         var cmd = new Command("list",
-            "List the notices raised for certificates nearing expiry and for renewals that stall or fail.\n" +
+            "List the notices raised for certificates nearing expiry, for renewals that stall, fail or are not deployed, and for revoked or expired certificates still served.\n" +
             "Read-only. A notice closes by itself when its situation ends. The contact is the owner team and email recorded in the certificate's metadata; Unknown when none was recorded.\n" +
             "Needs: certificates.view.\n" +
             "Exit codes: 0 listed; 1 not signed in or a call failed.\n" +

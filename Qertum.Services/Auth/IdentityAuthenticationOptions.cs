@@ -37,6 +37,9 @@ public sealed class IdentityAuthenticationOptions
     /// </summary>
     public string ScopeClaimType { get; set; } = "scope";
 
+    /// <summary>Which token signatures are accepted: <c>Compatible</c> (RSA, ECDSA and ML-DSA) or <c>PostQuantum</c> (ML-DSA only).</summary>
+    public TokenSignaturePolicy TokenSignatures { get; set; } = TokenSignaturePolicy.Compatible;
+
     /// <summary>Step-up (MFA and recent sign-in) requirements for sensitive operations. Off by default.</summary>
     public StepUpOptions StepUp { get; set; } = new();
 
@@ -48,6 +51,11 @@ public sealed class IdentityAuthenticationOptions
     {
         // First, so a bad step-up setting fails start-up in Development too.
         StepUp.Validate();
+
+        if (!Enum.IsDefined(TokenSignatures))
+        {
+            throw new InvalidOperationException("Identity:TokenSignatures must be Compatible or PostQuantum.");
+        }
 
         if (string.IsNullOrWhiteSpace(Authority))
         {

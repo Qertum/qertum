@@ -49,7 +49,13 @@ public enum AttentionKind
     ApprovalsWaiting,
 
     /// <summary>The optional update check found a Qertum release newer than the running server.</summary>
-    UpdateAvailable
+    UpdateAvailable,
+
+    /// <summary>A deployment reporting agent has stopped reporting.</summary>
+    AgentSilent,
+
+    /// <summary>An agent's credential allows more than reporting.</summary>
+    AgentAccessTooBroad
 }
 
 /// <summary>How urgent an attention item is.</summary>

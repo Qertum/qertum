@@ -274,6 +274,8 @@ public static class ApiEndpointMappings
             };
         }).RequireAuthorization(AppPermissions.DeploymentsReport).RequireRateLimiting("api");
 
+        Deployment.DeploymentReportEndpointMappings.MapDeploymentReportsApi(v1);
+
         // The endpoint probe, per certificate: read by viewers; never-probe and probe-now follow the metadata rule.
         certificateRequests.MapGet("/{id:guid}/probes", async (Guid id, Deployment.Probe.ProbeReports reports, CancellationToken cancellationToken) =>
             await reports.GetReportAsync(new CertificateRequestId(id), cancellationToken) is { } report

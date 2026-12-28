@@ -56,7 +56,8 @@ Requirements on the proxy:
 | `IdentityService__DataPath` | No | `/data` in the image (falls back to `AppContext.BaseDirectory` if unset outside the image) | Directory holding `users.json`, `clients.json`, `roles.json`, `identity.db`, `keys/`, `secret-storage/` and `audit-logs/`. |
 | `IdentityService__SecretStorageProvider` | No | unset | `LocalFileKey` or `LocalTpm`: what protects the certificates in `keys/`. Unset keeps what the volume records (a new volume: `LocalFileKey`). A changed value re-encrypts `keys/` at the next start and logs `SecretStorageMigrated`; if that fails, startup fails and nothing changes. `LocalTpm` needs `--device /dev/tpmrm0`. |
 | `IdentityService__AccessTokenLifetimeMinutes` | No | `10` | Access-token lifetime, 1 to 60 minutes. Consumers validate tokens locally, so a disabled, deleted or demoted user keeps access until the next refresh, at most this long. |
-| `IdentityService__CertificateLifetimeDays` | No | `1825` | Validity of newly created signing/encryption certificates. See [Key rotation](#key-rotation). |
+| `IdentityService__TokenSigningAlgorithm` | No | `RS256` | `RS256` or `ML-DSA-65`. See [Key rotation](#key-rotation). |
+| `IdentityService__CertificateLifetimeDays` | No | `1825` | Validity of newly created signing and grant-encryption keys. See [Key rotation](#key-rotation). |
 | `IdentityService__CertificateRenewBeforeDays` | No | `90` | How long before expiry a replacement is created; also the overlap window. |
 | `IdentityService__AuditLog__Path` | No | `{DataPath}/audit-logs/identity-audit-.clef` | Audit log of user and role administration, shown at `/Admin/Audit`. |
 | `IdentityService__DisableTransportSecurity` | No | `false` | Opts out of OpenIddict's HTTPS requirement. Set `true` behind a TLS-terminating proxy — and forward scheme/host, see above. |
@@ -78,7 +79,7 @@ and can still obtain tokens. Delete it there too.
 
 ## Key rotation
 
-The provider's own signing and encryption certificates live in `keys/` and are rotated
+The provider's own signing and grant-encryption keys live in `keys/` and are rotated
 automatically. Each is issued for `IdentityService__CertificateLifetimeDays` (default 1825,
 five years); once the newest is within `IdentityService__CertificateRenewBeforeDays`
 (default 90) of expiry, the next start creates a replacement alongside it.
@@ -90,9 +91,12 @@ nobody is signed out. Expired files are left on disk, unused — delete them whe
 Set `CertificateRenewBeforeDays` longer than your longest refresh-token lifetime, otherwise a
 token issued just before a rotation can outlive the key that signed it.
 
-Rotation is checked at start-up only, so a container that runs longer than the renewal window
-without restarting will not rotate — restart it at least once inside that window. The 90-day
-default is far longer than any normal update cadence.
+Rotation is checked at start-up and every `IdentityService__CertificateRotationCheckHours`
+(default 24) while running; no restart is needed.
+
+Tokens are signed with RSA by default. `IdentityService__TokenSigningAlgorithm=ML-DSA-65` signs
+them with ML-DSA instead; every service that validates the tokens must support it first. The
+previous algorithm's keys stay published for 15 days after the change.
 
 ## Runs without root
 

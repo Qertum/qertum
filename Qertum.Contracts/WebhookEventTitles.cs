@@ -65,6 +65,7 @@ public static class WebhookEventTitles
         [WellKnownWebhookEvents.RenewalStalled] = "Renewal stalled",
         [WellKnownWebhookEvents.RenewalFailed] = "Renewal failed",
         [WellKnownWebhookEvents.RenewalNotDeployed] = "Renewal not deployed",
+        [WellKnownWebhookEvents.InvalidCertificateServed] = "Revoked or expired certificate still served",
         [WellKnownWebhookEvents.AuditCheckpoint] = "Audit checkpoint"
     };
 

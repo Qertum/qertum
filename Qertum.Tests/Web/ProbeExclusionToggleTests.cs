@@ -31,11 +31,33 @@ public sealed class ProbeExclusionToggleTests : IAsyncDisposable
     private static string Report(bool excluded) =>
         $$"""{"probeable":{{(excluded ? "false" : "true")}},"notProbeableReason":{{(excluded ? "\"never probe is set\"" : "null")}},"excluded":{{(excluded ? "true" : "false")}},"probingEnabled":true,"notProbeableNames":[],"targets":[]}""";
 
-    private IRenderedComponent<ProbeExclusionToggle> Render(Api api, bool excluded = false)
+    private IRenderedComponent<ProbeExclusionToggle> Render(Api api, bool excluded = false,
+        CertificateRequestStatus status = CertificateRequestStatus.Issued)
     {
         context.Services.AddSingleton(_ => new CertificateRequestsApiClient(new HttpClient(api) { BaseAddress = new Uri("http://api.test/") }));
-        var request = new CertificateRequest { CommonName = "probe.contoso.local", RequestedBy = "alice", ProbeExcluded = excluded };
+        context.Services.AddSingleton(TimeProvider.System);
+        var request = new CertificateRequest { CommonName = "probe.contoso.local", RequestedBy = "alice", ProbeExcluded = excluded, Status = status };
         return context.Render<ProbeExclusionToggle>(p => p.Add(c => c.Certificate, request));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARevokedCertificate_StillServed_ShowsAWarning(bool served)
+    {
+        var api = new Api(_ => Json(HttpStatusCode.OK, Report(false).Replace("\"targets\":[]", $"\"targets\":[],\"stillServedAfterEnd\":{(served ? "true" : "false")}")));
+        var cut = Render(api, status: CertificateRequestStatus.Revoked);
+
+        cut.WaitForAssertion(() => Assert.EndsWith("/probes", Assert.Single(api.Calls).Path));
+        cut.WaitForAssertion(() => Assert.Equal(served ? 1 : 0, cut.FindAll("[data-test='still-served']").Count));
+    }
+
+    [Fact]
+    public void AGoodCertificate_AsksForNoReport()
+    {
+        var api = new Api(_ => Json(HttpStatusCode.OK, Report(false)));
+        Render(api);
+        Assert.Empty(api.Calls);
     }
 
     [Fact]

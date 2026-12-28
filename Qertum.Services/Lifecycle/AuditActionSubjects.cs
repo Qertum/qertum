@@ -27,6 +27,7 @@ public static class AuditActionSubjects
         ["CertificateMetadataUpdated"] = LifecycleSubjectTypes.CertificateRequest,
         ["ProbeExclusionChanged"] = LifecycleSubjectTypes.CertificateRequest,
         ["DeploymentAcknowledged"] = LifecycleSubjectTypes.CertificateRequest,
+        ["DeploymentReported"] = LifecycleSubjectTypes.CertificateRequest,
         ["DeploymentFirstSeen"] = LifecycleSubjectTypes.CertificateRequest,
         ["DeploymentLocationChanged"] = LifecycleSubjectTypes.CertificateRequest,
         ["StaleCertificateServed"] = LifecycleSubjectTypes.CertificateRequest,
@@ -109,7 +110,7 @@ public static class AuditActionSubjects
         WellKnownWebhookEvents.CaApprovalRuleChanged, WellKnownWebhookEvents.TwoPersonApprovalChanged,
         WellKnownWebhookEvents.IssuerStrengthChanged, WellKnownWebhookEvents.RevokedIssuerModeChanged,
         WellKnownWebhookEvents.UpdateCheckChanged, WellKnownWebhookEvents.EstPeerRecordingChanged, WellKnownWebhookEvents.ProbeSettingsChanged,
-        "SiteCreated", "SiteUpdated", "SiteDeleted",
+        "SiteCreated", "SiteUpdated", "SiteDeleted", "AgentAccessTooBroad", "DeploymentAgentRemoved",
         "DataSubjectExported", "DataSubjectErasureCreated", "DataSubjectErased",
     };
 

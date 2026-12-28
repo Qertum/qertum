@@ -27,8 +27,8 @@ public static class AppPermissions
     public const string CertificatesCa = "certificates.ca";
 
     /// <summary>
-    /// Reporting that a certificate the caller owns is installed at a name and address (deployment
-    /// acknowledgement). Separate so an installation agent's client needs no other permission.
+    /// Reporting where certificates are in use: any certificate by fingerprint (<c>qca agent</c>), or one the caller owns
+    /// by request (deployment acknowledgement). Separate so an agent's client needs no other permission.
     /// </summary>
     public const string DeploymentsReport = "deployments.report";
 
@@ -56,6 +56,6 @@ public static class AppPermissions
             [SettingsEdit] = "Change CA settings, generate or import the root CA, manage templates, policy drafts, webhooks, secret storage and the CRL base.",
             [PoliciesPublish] = "Put issuance policies into force: publish drafts, link templates to policies, and change the ACME/EST template keys.",
             [CertificatesCa] = "Request and approve certificates that can sign other certificates, such as subordinate CAs.",
-            [DeploymentsReport] = "Report that a certificate you own is installed at a name and address (deployment acknowledgement); meant for installation agents."
+            [DeploymentsReport] = "Report where certificates are installed. Meant for qca agent and installation scripts; it shows nothing about other certificates."
         };
 }

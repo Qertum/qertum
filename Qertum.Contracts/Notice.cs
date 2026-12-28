@@ -19,7 +19,13 @@ public enum NoticeKind
     /// A renewal of a certificate that was seen deployed is issued but not yet seen deployed, and the certificate it
     /// renews is within <c>Notices:RenewalNotDeployedDays</c> of its expiry.
     /// </summary>
-    RenewalNotDeployed
+    RenewalNotDeployed,
+
+    /// <summary>
+    /// A revoked or expired certificate is still served by an endpoint the probe looks at. <see cref="Notice.Step"/>
+    /// counts the times it was found again after it had stopped.
+    /// </summary>
+    InvalidStillServed
 }
 
 /// <summary>Whether the situation a <see cref="Notice"/> reports still holds.</summary>
@@ -42,10 +48,10 @@ public sealed class Notice
     /// <summary>Notice identifier.</summary>
     public NoticeId Id { get; set; } = new(Guid.NewGuid());
 
-    /// <summary>The request the notice is about: the certificate for <see cref="NoticeKind.Expiring"/>, the renewal otherwise.</summary>
+    /// <summary>The request the notice is about: the renewal for the renewal kinds, the certificate itself otherwise.</summary>
     public CertificateRequestId RequestId { get; set; }
 
-    /// <summary>The certificate being renewed, for the renewal kinds; null for <see cref="NoticeKind.Expiring"/>.</summary>
+    /// <summary>The certificate being renewed, for the renewal kinds; null otherwise.</summary>
     public CertificateRequestId? SourceRequestId { get; set; }
 
     /// <summary>What the notice is about, stored as its name.</summary>
@@ -114,6 +120,7 @@ public static class NoticeDescriptions
         NoticeKind.RenewalStalled => $"renewal waiting for approval (level {step})",
         NoticeKind.RenewalFailed => $"renewal failed (level {step})",
         NoticeKind.RenewalNotDeployed => "renewal issued, not seen deployed",
+        NoticeKind.InvalidStillServed => "revoked or expired, still served",
         _ => kind.ToString()
     };
 }

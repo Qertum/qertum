@@ -53,6 +53,7 @@ internal static class CliJson
 // The CLI prints these lists as IReadOnlyList<T>; ApiJsonContext only has the List<T> the client reads.
 [JsonSerializable(typeof(IReadOnlyList<AcmeExternalAccountKeyResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<AuditLogEntry>))]
+[JsonSerializable(typeof(IReadOnlyList<DeploymentAgentInfo>))]
 [JsonSerializable(typeof(IReadOnlyList<EstEnrollmentCredentialResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<IssuerResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<IssuancePolicySummaryResponse>))]
@@ -62,6 +63,7 @@ internal static class CliJson
 [JsonSerializable(typeof(IReadOnlyList<NotificationSubscription>))]
 [JsonSerializable(typeof(IReadOnlyList<NotificationDeliveryResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<NotificationChannelStatus>))]
+[JsonSerializable(typeof(Agent.AgentStatus))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(JsonElement))]
 internal sealed partial class CliJsonContext : JsonSerializerContext;

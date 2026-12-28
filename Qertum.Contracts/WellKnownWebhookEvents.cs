@@ -144,6 +144,9 @@ public static class WellKnownWebhookEvents
     /// <summary>A renewal of a deployed certificate is issued but not seen deployed, close to the old certificate's expiry.</summary>
     public const string RenewalNotDeployed = "RenewalNotDeployed";
 
+    /// <summary>A revoked or expired certificate is still served by an endpoint.</summary>
+    public const string InvalidCertificateServed = "InvalidCertificateServed";
+
     /// <summary>The head of every audit hash chain, sent periodically as an off-host anchor.</summary>
     public const string AuditCheckpoint = "AuditCheckpoint";
 
@@ -182,7 +185,7 @@ public static class WellKnownWebhookEvents
         },
         [WebhookEventFamily.Notice] = new HashSet<string>(StringComparer.Ordinal)
         {
-            CertificateExpiring, RenewalStalled, RenewalFailed, RenewalNotDeployed
+            CertificateExpiring, RenewalStalled, RenewalFailed, RenewalNotDeployed, InvalidCertificateServed
         },
         [WebhookEventFamily.Audit] = new HashSet<string>(StringComparer.Ordinal)
         {

@@ -41,6 +41,7 @@ internal static class IdentityCertificateStore
     /// <paramref name="lifetime"/>; it doubles as the overlap window during which both the old
     /// and the new certificate are registered.
     /// </param>
+    /// <param name="createWhenDue">False only loads: a retired role gets no new certificate.</param>
     /// <param name="now">Current time, injectable so rotation is testable without waiting years.</param>
     public static IReadOnlyList<X509Certificate2> EnsureCertificates(
         string keysDirectory,
@@ -49,7 +50,8 @@ internal static class IdentityCertificateStore
         TimeSpan lifetime,
         TimeSpan renewBefore,
         DateTimeOffset now,
-        ISecretProtector protector)
+        ISecretProtector protector,
+        bool createWhenDue = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keysDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(role);
@@ -72,7 +74,7 @@ internal static class IdentityCertificateStore
         // Rotate when nothing on disk outlives the renewal window. An empty directory takes the
         // same path, so first run and rotation are one code path rather than two.
         var newest = certificates.Count > 0 ? certificates[0].NotAfter : DateTime.MinValue;
-        if (newest.ToUniversalTime() <= (now + renewBefore).UtcDateTime)
+        if (createWhenDue && newest.ToUniversalTime() <= (now + renewBefore).UtcDateTime)
         {
             certificates.Insert(0, Create(keysDirectory, role, subject, lifetime, now, protector));
         }

@@ -1,0 +1,3 @@
+# Build output of a local build must not reach an image build.
+**/bin
+**/obj

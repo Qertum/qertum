@@ -37,6 +37,8 @@
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
+    <!-- qca agent as a Windows service; does nothing on other systems. -->
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
   </ItemGroup>
 
 </Project>

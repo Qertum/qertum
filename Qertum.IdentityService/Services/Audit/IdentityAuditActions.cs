@@ -17,11 +17,13 @@ public static class IdentityAuditActions
     public const string LoginThrottled = nameof(LoginThrottled);
     public const string SecretStorageMigrated = nameof(SecretStorageMigrated);
 
+    public const string TokenSigningChanged = nameof(TokenSigningChanged);
+
     /// <summary>Every action name, for the audit page's filter. Adding a constant must add it here.</summary>
     public static readonly IReadOnlyList<string> All =
     [
         UserCreated, UserRolesChanged, UserDisabled, UserEnabled, UserCredentialReset, UserDeleted,
         RoleCreated, RoleUpdated, RoleRenamed, RoleDeleted, StepUpFailed, LoginThrottled,
-        SecretStorageMigrated
+        SecretStorageMigrated, TokenSigningChanged
     ];
 }

@@ -64,6 +64,9 @@ Two multi-architecture images (linux/amd64 and linux/arm64), identical on three 
   permissions.
 - **Issuer hierarchy**: an offline root with online intermediates, renewal of roots and intermediates with a new key under the same name, rollover and trust-bundle export.
 - **Revocation publishing**: a CRL at `/crl` and an OCSP responder at `/ocsp`.
+- **Deployment tracking, also behind firewalls**: Qertum checks which certificate your servers really use, and
+  `qca agent` reports it from networks Qertum cannot reach, over outgoing HTTPS only. Renewed but not installed?
+  You see it before the old certificate expires.
 - **Notifications** to webhooks (HMAC-signed) and email, with retries, and metrics through OpenTelemetry.
 
 ## Cryptography

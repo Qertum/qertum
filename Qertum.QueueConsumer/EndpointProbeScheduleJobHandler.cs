@@ -10,7 +10,8 @@ namespace Qertum.QueueConsumer;
 /// <summary>
 /// Runs <see cref="WellKnownJobTypes.EndpointProbeSchedule"/>: while probing is on, queues one
 /// <see cref="WellKnownJobTypes.EndpointProbe"/> job (key <c>endpoint-probe:{id}</c>) per certificate that is due: the
-/// newest issued request of its renewal chain, eligible, never probed or last probed more than <c>IntervalHours</c> ago.
+/// newest issued request of its renewal chain, eligible, never probed or last probed more than <c>IntervalHours</c> ago;
+/// and per revoked or expired one that is still followed up (<see cref="EndedCertificates"/>).
 /// </summary>
 internal sealed class EndpointProbeScheduleJobHandler(
     CertificateRequestDbContext db,
@@ -55,8 +56,27 @@ internal sealed class EndpointProbeScheduleJobHandler(
             })
             .ToListAsync(cancellationToken);
 
+        // Ended certificates that may still be served. One with an issued renewal is looked at until a probe after its end
+        // finds it gone: from then on the renewal's own probe covers the same names.
+        var ended = await EndedCertificates.FollowedUp(db, now)
+            .Where(r => r.CertificatePem != null && r.CertificatePem != "")
+            .Where(r => !db.ProbeTargets.Any(t => t.CertificateRequestId == r.Id)
+                        || db.ProbeTargets.Where(t => t.CertificateRequestId == r.Id).Max(t => t.LastCheckedUtc) < dueBefore)
+            .Where(r => !db.CertificateRequests.Any(o => o.RenewedFromId == r.Id && o.Status == CertificateRequestStatus.Issued)
+                        || !db.ProbeTargets.Any(t => t.CertificateRequestId == r.Id
+                            && t.LastCheckedUtc >= (r.Status == CertificateRequestStatus.Revoked ? r.RevokedAtUtc : r.ValidTo))
+                        || db.ProbeTargets.Any(t => t.CertificateRequestId == r.Id
+                            && (t.State == ProbeState.Current || t.State == ProbeState.Unreachable)))
+            .Select(r => new CertificateRequest
+            {
+                Id = r.Id, CommonName = r.CommonName, RequestedBy = r.RequestedBy, Status = r.Status,
+                CertificatePem = r.CertificatePem, ValidTo = r.ValidTo, RevokedAtUtc = r.RevokedAtUtc, ProbeExcluded = r.ProbeExcluded
+            })
+            .ToListAsync(cancellationToken);
+        var probedNames = ended.Count == 0 ? null : await EndedCertificates.ProbedNamesAsync(db, cancellationToken);
+
         var queued = 0;
-        foreach (var request in candidates.Where(r => ProbeEligibility.Evaluate(r, now).Probeable))
+        foreach (var request in candidates.Concat(ended).Where(r => ProbeEligibility.Evaluate(r, now, probedNames).Probeable))
         {
             var payload = JsonSerializer.Serialize(new Dictionary<string, string> { ["requestId"] = request.Id.Value.ToString() });
             if (await queue.EnqueueAsync(WellKnownJobTypes.EndpointProbe, EndpointProbeJobHandler.KeyFor(request.Id), RequestedBy,

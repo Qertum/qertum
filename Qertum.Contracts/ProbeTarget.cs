@@ -123,9 +123,16 @@ public sealed record ProbeStateChangeInfo(
     string Name, string? Address, int Port, ProbeState? FromState, ProbeState ToState, string? ServedFingerprint, DateTime AtUtc);
 
 /// <summary>What the endpoint probe knows about one certificate request: whether it is probed, and the results.</summary>
+/// <param name="Probeable">Whether the probe looks for this certificate.</param>
+/// <param name="NotProbeableReason">Why not, when it does not.</param>
+/// <param name="Excluded">Never probe is set.</param>
+/// <param name="ProbingEnabled">Whether probing is switched on at all.</param>
+/// <param name="NotProbeableNames">Names that cannot be probed, and why.</param>
+/// <param name="Targets">The results per name, address and port.</param>
+/// <param name="StillServedAfterEnd">The certificate is revoked or expired and an endpoint still served it when last probed.</param>
 public sealed record ProbeReport(
     bool Probeable, string? NotProbeableReason, bool Excluded, bool ProbingEnabled,
-    IReadOnlyList<ProbeNameNote> NotProbeableNames, IReadOnlyList<ProbeTargetInfo> Targets);
+    IReadOnlyList<ProbeNameNote> NotProbeableNames, IReadOnlyList<ProbeTargetInfo> Targets, bool StillServedAfterEnd = false);
 
 /// <summary>Body of <c>PUT /v1/certificate-requests/{id}/probe-exclusion</c>.</summary>
 public sealed class SetProbeExclusionRequest

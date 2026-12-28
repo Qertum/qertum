@@ -1,7 +1,11 @@
 namespace Qertum.Services.Deployment.Probe;
 
 /// <summary>What an endpoint served: the SHA-256 (lowercase hex) of its leaf and of each certificate it sent after the leaf.</summary>
-public sealed record ServedCertificate(string LeafSha256, IReadOnlyList<string> ChainSha256);
+public sealed record ServedCertificate(string LeafSha256, IReadOnlyList<string> ChainSha256)
+{
+    /// <summary>The names of the served leaf, read when the probe captured it (<see cref="CertificateMatchData.Names"/>).</summary>
+    public IReadOnlyList<string> LeafNames { get; init; } = [];
+}
 
 /// <summary>A certificate Qertum issued for the probed name: its request, leaf fingerprint and start of validity.</summary>
 public sealed record KnownLeaf(CertificateRequestId Id, string LeafSha256, DateTime ValidFrom);

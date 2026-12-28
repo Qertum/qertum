@@ -9,6 +9,7 @@ public sealed class NoticeWebhookTests
     [InlineData("CertificateExpiring")]
     [InlineData("RenewalStalled")]
     [InlineData("RenewalFailed")]
+    [InlineData("InvalidCertificateServed")]
     public void EachNoticeEvent_BelongsToTheNoticeFamily(string eventType)
     {
         Assert.Contains(eventType, WellKnownWebhookEvents.All);

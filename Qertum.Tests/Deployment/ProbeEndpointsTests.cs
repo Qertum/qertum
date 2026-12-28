@@ -89,7 +89,7 @@ public sealed class ProbeEndpointsTests
         await using var _h = host;
         var id = await SeedAsync(host);
         var report = await (await host.Admin().GetAsync($"{Base(id)}/probes", Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
-        Assert.Equal(["excluded", "notProbeableNames", "notProbeableReason", "probeable", "probingEnabled", "targets"],
+        Assert.Equal(["excluded", "notProbeableNames", "notProbeableReason", "probeable", "probingEnabled", "stillServedAfterEnd", "targets"],
             report.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         Assert.Equal(["address", "chainMatches", "lastCheckedUtc", "name", "port", "servedByQertum", "servedFingerprint", "state", "stateSinceUtc", "unreachableReason"],
             report.GetProperty("targets")[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));

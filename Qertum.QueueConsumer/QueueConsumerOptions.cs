@@ -123,11 +123,9 @@ public static class QueueConsumerOptionsExtensions
             .ValidateOnStart();
         services.AddOptions<NoticesOptions>()
             .BindConfiguration(NoticesOptions.SectionName)
-            .Validate(o => o.CheckIntervalMinutes is >= 1 and <= 1440, "Notices:CheckIntervalMinutes must be between 1 and 1440.")
-            .Validate(o => NoticeRules.ExpiryDaysProblem(o.ExpiryDays) is null,
-                "Notices:ExpiryDays must list 1 to 10 distinct whole numbers between 1 and 3650, separated by commas.")
-            .Validate(o => o.EscalationAfterHours is >= 1 and <= 720, "Notices:EscalationAfterHours must be between 1 and 720.")
-            .Validate(o => o.RetentionDays is >= 1 and <= 3650, "Notices:RetentionDays must be between 1 and 3650.")
+            .Validate(o => NoticeRules.Check(o) is null,
+                "Notices: CheckIntervalMinutes 1-1440, ExpiryDays 1 to 10 distinct whole numbers of 1-3650 separated by commas, "
+                + "EscalationAfterHours 1-720, RenewalNotDeployedDays 1-365, RenewalNotDeployedGraceHours 0-720, RetentionDays 1-3650.")
             .ValidateOnStart();
 
         services.AddOptions<Qertum.Services.AuditLogOptions>()

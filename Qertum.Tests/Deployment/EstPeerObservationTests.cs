@@ -18,7 +18,7 @@ public sealed class EstPeerObservationTests
     private sealed class ThrowingRecorder : IDeploymentObservationRecorder
     {
         public Task RecordAsync(CertificateRequestId id, DeploymentObservationSource source, IPAddress? address, string? identifier,
-            CancellationToken ct = default) => throw new InvalidOperationException("database unavailable");
+            CancellationToken ct = default, DateTime? seenAtUtc = null) => throw new InvalidOperationException("database unavailable");
 
         public Task<IReadOnlyList<DeploymentObservationInfo>> ListAsync(CertificateRequestId id, CancellationToken ct = default) =>
             throw new InvalidOperationException("database unavailable");

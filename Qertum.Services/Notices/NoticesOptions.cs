@@ -31,6 +31,14 @@ public sealed class NoticesOptions
     /// </summary>
     public int RenewalNotDeployedDays { get; set; } = 7;
 
+    /// <summary>
+    /// Hours after a renewal is issued before it can raise <see cref="NoticeKind.RenewalNotDeployed"/>, 0 to 720, so a
+    /// probe or a deployment report has time to see it; 0 raises at the next sweep. Never more than half of the time the
+    /// old certificate had left when the renewal was issued. The default covers one daily probe round
+    /// (24 hours), the probe job's 15-minute check and an hourly sweep.
+    /// </summary>
+    public int RenewalNotDeployedGraceHours { get; set; } = 26;
+
     /// <summary>Resolved notices older than this are deleted, 1 to 3650 days.</summary>
     public int RetentionDays { get; set; } = 90;
 }

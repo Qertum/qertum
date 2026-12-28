@@ -77,6 +77,15 @@ public static class CertificateMatchData
             return null;
         }
 
+        return new Leaf(Sha256Hex(der), Names(der));
+    }
+
+    /// <summary>
+    /// The names in a certificate: DNS and IP SANs, or the common name when it has none; normalized, without empty or
+    /// overlong ones. Empty for one that cannot be read.
+    /// </summary>
+    public static IReadOnlyList<string> Names(byte[] der)
+    {
         var names = new SortedSet<string>(StringComparer.Ordinal);
         try
         {
@@ -97,6 +106,6 @@ public static class CertificateMatchData
             // An unreadable certificate still gets its hash: the probe can match it, it just has no names.
         }
         names.RemoveWhere(n => n.Length == 0 || n.Length > DeploymentObservation.MaxIdentifierLength);
-        return new Leaf(Sha256Hex(der), [.. names]);
+        return [.. names];
     }
 }

@@ -73,6 +73,12 @@ public sealed class CertificateGenerator(
     Func<AsymmetricCipherKeyPair, ICaSigner>? caSignerFactory = null,
     TimeProvider? timeProvider = null) : ICertificateGenerator
 {
+    /// <summary>
+    /// How far <c>ValidFrom</c> of an issued leaf lies before its signing, for clients whose clock runs behind. The
+    /// request row stores no issuance time of its own: <c>ValidFrom</c> plus this is the signing instant.
+    /// </summary>
+    internal static readonly TimeSpan LeafBackdate = TimeSpan.FromMinutes(5);
+
     // Validity windows, CRL/OCSP times and revocation fallbacks read this clock; optional so the many
     // tests that construct the generator directly keep compiling.
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
@@ -171,7 +177,7 @@ public sealed class CertificateGenerator(
         // One reading of the clock per certificate, or per pair: both bounds, and both certificates of a
         // pair, share the instant instead of straddling a second boundary.
         var issuedAt = issuedAtUtc ?? _clock.GetUtcNow().UtcDateTime;
-        var validFrom = issuedAt.AddMinutes(-5);
+        var validFrom = issuedAt - LeafBackdate;
         var validityDays = Policies.ValidityDefaults.EffectiveValidityDays(request, template, caSettings);
         var validTo = issuedAt.AddDays(validityDays);
 

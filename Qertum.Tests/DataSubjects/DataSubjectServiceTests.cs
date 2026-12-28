@@ -150,6 +150,7 @@ public sealed class DataSubjectServiceTests
         await AcmeAsync("192.0.2.10");
         await using (var db = database.CreateContext())
         {
+            db.DeploymentReports.Add(new DeploymentReport { ReporterSubject = "agent-1", Name = "www.contoso.example", Address = "192.0.2.10", Port = 443, SinceUtc = Now, LastSeenUtc = Now });
             db.DeploymentObservations.Add(new DeploymentObservation { CertificateRequestId = certificate.Id, Source = DeploymentObservationSource.EstPeer, Address = "192.0.2.10", FirstSeenUtc = Now, LastSeenUtc = Now });
             var target = new ProbeTarget { CertificateRequestId = certificate.Id, Name = "www.contoso.example", Address = "192.0.2.10", Port = 443, StateSinceUtc = Now, LastCheckedUtc = Now };
             db.ProbeTargets.Add(target);
@@ -159,9 +160,10 @@ public sealed class DataSubjectServiceTests
         var report = await ExportAsync(new DataSubjectQuery(Address: "::ffff:192.0.2.10"));
 
         Assert.True(One(report, "DeploymentObservations", "Address").Erasable);
+        Assert.True(One(report, "DeploymentReports", "Address").Erasable);
         Assert.True(One(report, "ProbeTargets", "Address").Erasable);
         Assert.True(One(report, "AcmeChallenges", "ValidatedAddress").Erasable);
-        Assert.Equal(3, report.Records.Count);
+        Assert.Equal(4, report.Records.Count);
     }
 
     [Fact]
@@ -192,6 +194,7 @@ public sealed class DataSubjectServiceTests
         var (account, challenge) = await AcmeAsync();
         await using (var db = database.CreateContext())
         {
+            db.DeploymentReports.Add(new DeploymentReport { ReporterSubject = "agent-1", Name = "www.contoso.example", Address = "192.0.2.10", Port = 443, SinceUtc = Now, LastSeenUtc = Now });
             db.DeploymentObservations.Add(new DeploymentObservation { CertificateRequestId = certificate.Id, Source = DeploymentObservationSource.Probe, Address = "192.0.2.10", Identifier = "www.contoso.example", FirstSeenUtc = Now, LastSeenUtc = Now });
             var target = new ProbeTarget { CertificateRequestId = certificate.Id, Name = "www.contoso.example", Address = "192.0.2.10", Port = 443, StateSinceUtc = Now, LastCheckedUtc = Now };
             db.ProbeTargets.Add(target);
@@ -208,6 +211,7 @@ public sealed class DataSubjectServiceTests
         Assert.Equal(1, erased["AcmeAccounts"]);
         Assert.Equal(1, erased["DeploymentObservations"]);
         Assert.Equal(1, erased["ProbeTargets"]);
+        Assert.Equal(1, erased["DeploymentReports"]);
         Assert.Equal(1, erased["AcmeChallenges"]);
 
         var after = await ExportAsync(query);

@@ -38,6 +38,20 @@ public static class NoticeRules
     public static bool EscalationDue(DateTime raisedAtUtc, DateTime nowUtc, int escalationAfterHours) =>
         nowUtc - raisedAtUtc >= TimeSpan.FromHours(escalationAfterHours);
 
+    /// <summary>
+    /// True once a renewal signed at <paramref name="issuedAtUtc"/> has had its time to be seen deployed:
+    /// <paramref name="graceHours"/>, but at most half of what the old certificate had left at that moment, so a late
+    /// renewal still raises before the old certificate expires. There is no delay when the issuance time is unknown or
+    /// the old certificate is revoked or expired.
+    /// </summary>
+    public static bool DeploymentGraceOver(DateTime? issuedAtUtc, DateTime oldValidToUtc, bool oldRevoked, DateTime nowUtc, int graceHours)
+    {
+        if (issuedAtUtc is not { } issuedAt || oldRevoked || oldValidToUtc <= nowUtc) return true;
+        var grace = TimeSpan.FromHours(graceHours);
+        var half = (oldValidToUtc - issuedAt) / 2;
+        return nowUtc - issuedAt >= (half < grace ? half : grace);
+    }
+
     /// <summary>The whole numbers in a comma-separated list; entries that are not whole numbers are skipped.</summary>
     public static IReadOnlyList<int> ParseExpiryDays(string text) =>
         [.. (text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -71,6 +85,8 @@ public static class NoticeRules
             return "Notices:EscalationAfterHours must be between 1 and 720.";
         if (options.RenewalNotDeployedDays is < 1 or > 365)
             return "Notices:RenewalNotDeployedDays must be between 1 and 365.";
+        if (options.RenewalNotDeployedGraceHours is < 0 or > 720)
+            return "Notices:RenewalNotDeployedGraceHours must be between 0 and 720.";
         if (options.RetentionDays is < 1 or > 3650)
             return "Notices:RetentionDays must be between 1 and 3650.";
         return null;

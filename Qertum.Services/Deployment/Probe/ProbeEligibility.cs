@@ -15,16 +15,28 @@ public static class ProbeEligibility
     /// <summary>The verdict: probeable or why not, the names to probe, and the names that cannot be probed (wildcards).</summary>
     public sealed record Decision(bool Probeable, string? Reason, IReadOnlyList<string> Names, IReadOnlyList<string> NotProbeableNames);
 
-    /// <summary>Evaluates <paramref name="request"/> at <paramref name="nowUtc"/>.</summary>
-    public static Decision Evaluate(CertificateRequest request, DateTime nowUtc)
+    /// <summary>
+    /// Evaluates <paramref name="request"/> at <paramref name="nowUtc"/>. With <paramref name="probedNames"/>
+    /// (<see cref="EndedCertificates.ProbedNamesAsync"/>), a certificate that ended recently is still probeable, at
+    /// those of its names only; without it an ended certificate is not probeable.
+    /// </summary>
+    public static Decision Evaluate(CertificateRequest request, DateTime nowUtc, IReadOnlySet<string>? probedNames = null)
     {
         using var certificate = Load(request.CertificatePem);
         var (names, wildcards) = certificate is null ? ([], []) : Names(certificate);
         Decision No(string reason) => new(false, reason, names, wildcards);
 
-        if (request.Status != CertificateRequestStatus.Issued || certificate is null) return No("not issued");
-        if (request.ValidTo is { } validTo && validTo <= nowUtc) return No("expired");
-        if (certificate.NotAfter.ToUniversalTime() <= nowUtc) return No("expired");
+        var ended = request.Status != CertificateRequestStatus.Issued ? "not issued"
+            : request.ValidTo <= nowUtc || certificate?.NotAfter.ToUniversalTime() <= nowUtc ? "expired"
+            : null;
+        if (certificate is null) return No("not issued");
+        if (ended is not null)
+        {
+            var followed = probedNames is not null && EndedCertificates.IsFollowedUp(request, nowUtc)
+                ? names.Where(probedNames.Contains).ToList() : [];
+            if (followed.Count == 0) return No(ended);
+            names = followed;
+        }
         if (certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(b => b.CertificateAuthority)) return No("a CA certificate");
         var ekus = certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().ToList();
         if (ekus.Count > 0 && !ekus.Any(e => e.EnhancedKeyUsages.Cast<Oid>().Any(o => o.Value == ServerAuthOid)))

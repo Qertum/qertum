@@ -61,6 +61,7 @@ public sealed class NoticeCommandTests
     [InlineData("stalled", NoticeKind.RenewalStalled)]
     [InlineData("failed", NoticeKind.RenewalFailed)]
     [InlineData("not-deployed", NoticeKind.RenewalNotDeployed)]
+    [InlineData("still-served", NoticeKind.InvalidStillServed)]
     [InlineData(null, null)]
     public void KindOption_MapsToTheNoticeKind(string? option, NoticeKind? expected) =>
         Assert.Equal(expected, NoticeCommands.KindOf(option));

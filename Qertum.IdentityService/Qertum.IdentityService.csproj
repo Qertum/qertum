@@ -23,6 +23,7 @@
          fixed in 3.x). -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Formatting.Compact" />
     <PackageReference Include="Serilog.Sinks.File" />

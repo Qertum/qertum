@@ -48,14 +48,15 @@ public sealed class ProbeRunner(
             .Select(r => new CertificateRequest
             {
                 Id = r.Id, CommonName = r.CommonName, RequestedBy = r.RequestedBy, Status = r.Status,
-                CertificatePem = r.CertificatePem, ValidFrom = r.ValidFrom, ValidTo = r.ValidTo, IssuerId = r.IssuerId,
+                CertificatePem = r.CertificatePem, ValidFrom = r.ValidFrom, ValidTo = r.ValidTo, RevokedAtUtc = r.RevokedAtUtc, IssuerId = r.IssuerId,
                 LeafSha256 = r.LeafSha256, PqcLeafSha256 = r.PqcLeafSha256, ProbeExcluded = r.ProbeExcluded
             }).SingleOrDefaultAsync(ct);
         if (request is null)
             return new ProbeRunSummary(0, 0, true, "no such request");
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var decision = ProbeEligibility.Evaluate(request, now);
+        var probedNames = EndedCertificates.IsFollowedUp(request, now) ? await EndedCertificates.ProbedNamesAsync(db, ct) : null;
+        var decision = ProbeEligibility.Evaluate(request, now, probedNames);
         if (!decision.Probeable)
             return new ProbeRunSummary(0, 0, true, decision.Reason);
 

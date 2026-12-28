@@ -40,7 +40,7 @@ All five share `/data`, which holds:
 /data/audit-logs/*.clef                    audit log
 /data/identity/identity.db                 IDM store
 /data/identity/{users,clients,roles}.json  IDM users, OIDC clients, role catalog
-/data/identity/keys/                       IDM signing/encryption certs (rotated automatically)
+/data/identity/keys/                       IDM signing and grant-encryption keys (rotated automatically)
 /data/identity/secret-storage/             key that wraps the IDM certs in keys/
 /data/identity/audit-logs/*.clef           IDM audit log (user and role administration)
 /data/.api-introspection-secret            generated qertum-api client secret (the name is
@@ -73,7 +73,8 @@ The entrypoint derives all cross-service wiring from a few env vars:
 | `ASPNETCORE_ENVIRONMENT` | `Production` | Keeps Scalar/OpenAPI and health endpoints locked down. |
 | `Identity__StepUp__Enabled` | `false` | Require a second factor for the most sensitive operations (private-key download, CA and issuer changes, bulk execute, role grants, policy publish). Needs an **external** identity provider that puts `acr` and `auth_time` in the access token; see [Require MFA for sensitive operations](#require-mfa-for-sensitive-operations). The built-in identity service does not emit them. |
 | `IdentityService__SecretStorageProvider` | unset | `LocalFileKey` or `LocalTpm` for the IDM's own certificates; unset keeps what `/data/identity` records. See [TPM-backed secret storage](#enabling-tpm-backed-secret-storage). |
-| `IdentityService__CertificateLifetimeDays` | `1825` | Validity window for the IDM's own signing/encryption certificates. Applies to newly created ones only. |
+| `IdentityService__TokenSigningAlgorithm` | `RS256` | What the IDM signs tokens with: `RS256` or `ML-DSA-65`. Changing it keeps the previous keys accepted for 15 days. |
+| `IdentityService__CertificateLifetimeDays` | `1825` | Validity window for the IDM's own signing and grant-encryption keys. Applies to newly created ones only. |
 | `IdentityService__CertificateRenewBeforeDays` | `90` | How far ahead of expiry a replacement is created, and therefore the overlap window. Must exceed your longest refresh-token lifetime. |
 
 ApiService validates bearer tokens directly as standard OIDC JWTs against the
@@ -334,7 +335,7 @@ the option on, and again before you change the hardware.
 
 **What the key protects.** The Data Protection key ring, which encrypts the CA private key, stored
 certificate keys, ACME MAC keys and webhook secrets; and, for the identity provider, its signing and
-encryption certificates (`keys/*.pfx` on its own volume). Users, clients and roles in the identity
+grant-encryption keys (`keys/` on its own volume). Users, clients and roles in the identity
 provider are not encrypted with it.
 
 **When the key is lost.** The TPM cleared (from the firmware setup, or `tpm2_clear`), replaced, or the
@@ -380,7 +381,7 @@ recovered. The ways forward, best first:
 - **Online root, no usable backup: start a new CA.** Onboard a new root, issue replacements and
   distribute the new trust anchor. The old CA cannot be revoked or renewed from Qertum.
 - **Identity provider.** Remove `keys/` and `secret-storage.json` from its data directory (and the old
-  sealed blob), then start it: it creates new signing and encryption certificates. Everyone is signed
+  sealed blob), then start it: it creates new signing and encryption keys. Everyone is signed
   out; users, clients and roles are untouched.
 
 **Rehearse it before you rely on it.** Do step 2 and step 3 on a spare instance, then restore its new

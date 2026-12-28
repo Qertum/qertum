@@ -37,14 +37,20 @@ public sealed class ProbeReports(
             .Select(r => new CertificateRequest
             {
                 Id = r.Id, CommonName = r.CommonName, RequestedBy = r.RequestedBy, Status = r.Status,
-                CertificatePem = r.CertificatePem, ValidFrom = r.ValidFrom, ValidTo = r.ValidTo, ProbeExcluded = r.ProbeExcluded
+                CertificatePem = r.CertificatePem, ValidFrom = r.ValidFrom, ValidTo = r.ValidTo, RevokedAtUtc = r.RevokedAtUtc,
+                ProbeExcluded = r.ProbeExcluded
             }).SingleOrDefaultAsync(ct);
+
+    private async Task<ProbeEligibility.Decision> EvaluateAsync(CertificateRequest request, DateTime now, CancellationToken ct) =>
+        ProbeEligibility.Evaluate(request, now,
+            EndedCertificates.IsFollowedUp(request, now) ? await EndedCertificates.ProbedNamesAsync(db, ct) : null);
 
     /// <summary>The report, or null for an unknown request.</summary>
     public async Task<ProbeReport?> GetReportAsync(CertificateRequestId id, CancellationToken ct = default)
     {
         if (await LoadAsync(id, ct) is not { } request) return null;
-        var decision = ProbeEligibility.Evaluate(request, clock.GetUtcNow().UtcDateTime);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var decision = await EvaluateAsync(request, now, ct);
         var enabled = await db.Settings.AsNoTracking().AnyAsync(s => s.ProbeEnabled, ct);
         var targets = await db.ProbeTargets.AsNoTracking().Where(t => t.CertificateRequestId == id)
             .OrderBy(t => t.Name).ThenBy(t => t.Address).ThenBy(t => t.Port)
@@ -52,7 +58,8 @@ public sealed class ProbeReports(
                 t.ChainMatches, t.ServedByQertum, t.StateSinceUtc, t.LastCheckedUtc))
             .ToListAsync(ct);
         return new ProbeReport(decision.Probeable, decision.Reason, request.ProbeExcluded, enabled,
-            [.. decision.NotProbeableNames.Select(n => new ProbeNameNote(n, "a wildcard name"))], targets);
+            [.. decision.NotProbeableNames.Select(n => new ProbeNameNote(n, "a wildcard name"))], targets,
+            StillServedAfterEnd: enabled && await EndedCertificates.StillServed(db, now).AnyAsync(r => r.Id == id, ct));
     }
 
     /// <summary>State changes newest first, <see cref="HistoryPageSize"/> per page, or null for an unknown request.</summary>
@@ -94,7 +101,7 @@ public sealed class ProbeReports(
         if (!await db.Settings.AsNoTracking().AnyAsync(s => s.ProbeEnabled, ct))
             return (ProbeNowOutcome.ProbingOff, null);
         var request = await LoadAsync(id, ct) ?? throw new InvalidOperationException("The request was checked to exist by the caller.");
-        var decision = ProbeEligibility.Evaluate(request, clock.GetUtcNow().UtcDateTime);
+        var decision = await EvaluateAsync(request, clock.GetUtcNow().UtcDateTime, ct);
         if (!decision.Probeable)
             return (ProbeNowOutcome.NotProbeable, decision.Reason);
 

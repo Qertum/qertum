@@ -19,12 +19,16 @@ internal static partial class IdentityHostTestKit
 
     /// <param name="seedTestClients">Seeds <c>qertum-test-m2m</c> and <c>qertum-test-viewer</c> (committed secrets, so opt-in).</param>
     public static WebApplicationFactory<IdentityServiceProgram> CreateFactory(
-        string dataPath, TimeProvider? clock = null, bool seedTestClients = false) =>
+        string dataPath, TimeProvider? clock = null, bool seedTestClients = false, string? signing = null) =>
         ConfiguredFactory.Create<IdentityServiceProgram>(builder =>
         {
             if (seedTestClients)
             {
                 builder.UseSetting("IdentityService:SeedTestClients", "true");
+            }
+            if (signing is not null)
+            {
+                builder.UseSetting("IdentityService:TokenSigningAlgorithm", signing);
             }
             builder.UseEnvironment(Environments.Production);
             // The web UI address as both deploy images inject it; the seeded localhost ones are Development only.

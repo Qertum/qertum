@@ -10,9 +10,10 @@ public interface IDeploymentObservationRecorder
     /// <summary>
     /// Records a sighting now: inserts the row, or moves <see cref="DeploymentObservation.LastSeenUtc"/> of the existing
     /// one. <paramref name="address"/> must be null for <see cref="DeploymentObservationSource.Retrieved"/>.
+    /// <paramref name="seenAtUtc"/> dates a sighting reported late (null: now); the stored time never moves back.
     /// </summary>
     Task RecordAsync(CertificateRequestId id, DeploymentObservationSource source, IPAddress? address, string? identifier,
-        CancellationToken ct = default);
+        CancellationToken ct = default, DateTime? seenAtUtc = null);
 
     /// <summary>The request's observations, latest sighting first.</summary>
     Task<IReadOnlyList<DeploymentObservationInfo>> ListAsync(CertificateRequestId id, CancellationToken ct = default);
@@ -46,13 +47,13 @@ public sealed class DeploymentObservationRecorder(CertificateRequestDbContext db
 
     /// <inheritdoc />
     public async Task RecordAsync(CertificateRequestId id, DeploymentObservationSource source, IPAddress? address,
-        string? identifier, CancellationToken ct = default)
+        string? identifier, CancellationToken ct = default, DateTime? seenAtUtc = null)
     {
         if ((source == DeploymentObservationSource.Retrieved) != (address is null))
             throw new ArgumentException("A retrieval carries no address; every other source needs one.", nameof(address));
 
         var text = address is null ? null : Normalize(address);
-        var now = clock.GetUtcNow().UtcDateTime;
+        var now = seenAtUtc ?? clock.GetUtcNow().UtcDateTime;
         if (await TouchAsync(id, source, text, identifier, now, ct))
             return;
 
@@ -81,7 +82,7 @@ public sealed class DeploymentObservationRecorder(CertificateRequestDbContext db
         string? identifier, DateTime now, CancellationToken ct) =>
         await db.DeploymentObservations
             .Where(o => o.CertificateRequestId == id && o.Source == source && o.Address == address && o.Identifier == identifier)
-            .ExecuteUpdateAsync(set => set.SetProperty(o => o.LastSeenUtc, now), ct) > 0;
+            .ExecuteUpdateAsync(set => set.SetProperty(o => o.LastSeenUtc, o => o.LastSeenUtc > now ? o.LastSeenUtc : now), ct) > 0;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DeploymentObservationInfo>> ListAsync(CertificateRequestId id, CancellationToken ct = default)

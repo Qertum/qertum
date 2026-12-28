@@ -22,21 +22,23 @@ public sealed class NoticeRenewalNotDeployedTests
         await host.Db.SaveChangesAsync(Ct);
     }
 
-    /// <summary>An issued renewal of <paramref name="source"/>, valid for a year.</summary>
-    private static async Task<CertificateRequest> IssuedRenewalAsync(NoticeTestHost host, CertificateRequest source, double createdHoursAgo = 1)
+    /// <summary>A renewal of <paramref name="source"/>, valid for a year, signed at <paramref name="issuedHoursAgo"/> (default: when created, past the default grace).</summary>
+    private static async Task<CertificateRequest> IssuedRenewalAsync(NoticeTestHost host, CertificateRequest source,
+        double createdHoursAgo = 48, double? issuedHoursAgo = null)
     {
         var renewal = await host.RenewalAsync(source, CertificateRequestStatus.Issued, createdHoursAgo: createdHoursAgo);
-        renewal.ValidFrom = host.Now.AddHours(-createdHoursAgo);
+        renewal.ValidFrom = host.Now.AddHours(-(issuedHoursAgo ?? createdHoursAgo)) - CertificateGenerator.LeafBackdate;
         renewal.ValidTo = host.Now.AddDays(365);
         await host.Db.SaveChangesAsync(Ct);
         return renewal;
     }
 
-    private static async Task<(CertificateRequest Old, CertificateRequest Renewal)> TrackedRenewalAsync(NoticeTestHost host, double oldValidInDays = 6)
+    private static async Task<(CertificateRequest Old, CertificateRequest Renewal)> TrackedRenewalAsync(NoticeTestHost host, double oldValidInDays = 6,
+        double createdHoursAgo = 48, double? issuedHoursAgo = null)
     {
         var old = await host.IssuedAsync("www.contoso.local", validInDays: oldValidInDays);
         await SeenAsync(host, old);
-        return (old, await IssuedRenewalAsync(host, old));
+        return (old, await IssuedRenewalAsync(host, old, createdHoursAgo, issuedHoursAgo));
     }
 
     [Fact]
@@ -146,6 +148,10 @@ public sealed class NoticeRenewalNotDeployedTests
 
         var second = await IssuedRenewalAsync(host, old, createdHoursAgo: 0);
         await host.SweepAsync();
+        Assert.Equal(NoticeStatus.Resolved, Assert.Single(await host.NoticesAsync()).Status);   // the newer one has its own grace
+
+        host.Clock.Advance(TimeSpan.FromHours(26));
+        await host.SweepAsync();
 
         var notices = await host.NoticesAsync();
         Assert.Equal(NoticeStatus.Resolved, notices.Single(n => n.RequestId == first.Id).Status);
@@ -164,6 +170,98 @@ public sealed class NoticeRenewalNotDeployedTests
 
         Assert.Equal(NoticeStatus.Resolved, Assert.Single(await host.NoticesAsync(), n => n.Kind == NoticeKind.RenewalNotDeployed).Status);
     }
+
+    [Fact]
+    public async Task WaitsForTheGrace_AfterIssuance_ThenRaisesOnce()
+    {
+        await using var host = await NoticeTestHost.CreateAsync();
+        await TrackedRenewalAsync(host, oldValidInDays: 6, createdHoursAgo: 0);
+
+        host.Clock.Advance(TimeSpan.FromHours(26) - TimeSpan.FromMinutes(1));
+        await host.SweepAsync();
+        Assert.Empty(await host.NoticesAsync());
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await host.SweepAsync();
+        await host.SweepAsync();
+        Assert.Single(await host.NoticesAsync());
+        Assert.Single(host.Webhooks.Events);
+    }
+
+    [Fact]
+    public async Task EvidenceDuringTheGrace_RaisesNothing()
+    {
+        await using var host = await NoticeTestHost.CreateAsync();
+        var (_, renewal) = await TrackedRenewalAsync(host, createdHoursAgo: 0);
+        await host.SweepAsync();
+        await SeenAsync(host, renewal, DeploymentObservationSource.Acknowledgement);
+
+        host.Clock.Advance(TimeSpan.FromDays(3));
+        await host.SweepAsync();
+
+        Assert.DoesNotContain(await host.NoticesAsync(), n => n.Kind == NoticeKind.RenewalNotDeployed);
+    }
+
+    [Fact]
+    public async Task TheGrace_StartsAtSigning_NotAtTheRequest()
+    {
+        await using var host = await NoticeTestHost.CreateAsync();
+        await TrackedRenewalAsync(host, createdHoursAgo: 200, issuedHoursAgo: 1);   // approved late
+
+        await host.SweepAsync();
+        Assert.Empty(await host.NoticesAsync());
+
+        host.Clock.Advance(TimeSpan.FromHours(25));
+        await host.SweepAsync();
+        Assert.Single(await host.NoticesAsync());
+    }
+
+    [Fact]
+    public async Task ALateRenewal_WaitsAtMostHalfOfWhatTheOldOneHadLeft()
+    {
+        await using var host = await NoticeTestHost.CreateAsync();
+        await TrackedRenewalAsync(host, oldValidInDays: 0.5, createdHoursAgo: 0);
+
+        host.Clock.Advance(TimeSpan.FromHours(5.9));
+        await host.SweepAsync();
+        Assert.Empty(await host.NoticesAsync());
+
+        host.Clock.Advance(TimeSpan.FromHours(0.1));
+        await host.SweepAsync();
+        Assert.Equal(NoticeKind.RenewalNotDeployed, Assert.Single(await host.NoticesAsync()).Kind);
+    }
+
+    [Theory]
+    [InlineData(true, 6)]
+    [InlineData(false, -1)]
+    public async Task ARevokedOrExpiredOldOne_RaisesWithoutDelay(bool revoked, double oldValidInDays)
+    {
+        await using var host = await NoticeTestHost.CreateAsync();
+        var (old, _) = await TrackedRenewalAsync(host, oldValidInDays, createdHoursAgo: 0);
+        if (revoked) await host.SetStatusAsync(old, CertificateRequestStatus.Revoked);
+
+        await host.SweepAsync();
+
+        Assert.Equal(NoticeKind.RenewalNotDeployed, Assert.Single(await host.NoticesAsync()).Kind);
+    }
+
+    [Fact]
+    public async Task ZeroGrace_RaisesAtTheNextSweep()
+    {
+        await using var host = await NoticeTestHost.CreateAsync(new NoticesOptions { RenewalNotDeployedGraceHours = 0 });
+        await TrackedRenewalAsync(host, createdHoursAgo: 0);
+
+        await host.SweepAsync();
+
+        Assert.Single(await host.NoticesAsync());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(721)]
+    public void RenewalNotDeployedGraceHours_OutsideZeroTo720_IsRefused(int hours) =>
+        Assert.Equal("Notices:RenewalNotDeployedGraceHours must be between 0 and 720.",
+            NoticeRules.Check(new NoticesOptions { RenewalNotDeployedGraceHours = hours }));
 
     [Theory]
     [InlineData(0)]

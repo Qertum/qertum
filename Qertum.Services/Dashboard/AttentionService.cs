@@ -60,6 +60,8 @@ internal sealed class AttentionService(
             (AttentionKind.OpenNotices, access.CanViewCertificates, () => OpenNoticesAsync(cancellationToken)),
             (AttentionKind.ApprovalsWaiting, access.IsAdmin, () => ApprovalsWaitingAsync(access.Subject, now, cancellationToken)),
             (AttentionKind.UpdateAvailable, access.CanEditSettings, () => UpdateAvailableAsync(cancellationToken)),
+            (AttentionKind.AgentSilent, access.CanEditSettings, () => AgentSilentAsync(now, cancellationToken)),
+            (AttentionKind.AgentAccessTooBroad, access.CanEditSettings, () => AgentAccessTooBroadAsync(cancellationToken)),
         };
 
         var items = new List<AttentionItem>();
@@ -183,6 +185,41 @@ internal sealed class AttentionService(
             ActionHref = "/about"
         };
     }
+
+    private async Task<AttentionItem?> AgentSilentAsync(DateTime now, CancellationToken ct)
+    {
+        var silent = (await db.DeploymentAgents.AsNoTracking().ToListAsync(ct))
+            .Where(a => Deployment.DeploymentAgents.IsSilent(a, now)).OrderBy(a => a.LastReportUtc).ToList();
+        return silent.Count == 0 ? null : AgentItem(AttentionKind.AgentSilent, silent,
+            $"{silent.Count} {Plural(silent.Count, "agent has", "agents have")} stopped reporting",
+            "Nobody is watching the certificates on the servers this agent looks after. Run 'qca agent status' there, or remove the agent if it was taken out of use.",
+            _ => "last report");
+    }
+
+    private async Task<AttentionItem?> AgentAccessTooBroadAsync(CancellationToken ct)
+    {
+        var broad = await db.DeploymentAgents.AsNoTracking().Where(a => a.ExcessPermissions != "").OrderBy(a => a.Name).ToListAsync(ct);
+        return broad.Count == 0 ? null : AgentItem(AttentionKind.AgentAccessTooBroad, broad,
+            $"{broad.Count} {Plural(broad.Count, "agent has", "agents have")} more access than needed",
+            "An agent needs the permission deployments.report and nothing else. Whoever takes its credential gets everything it allows. Give the agent a client with a reporting-only role.",
+            a => $"also allows {a.ExcessPermissions.Replace(",", ", ")}");
+    }
+
+    private static AttentionItem AgentItem(AttentionKind kind, List<DeploymentAgent> agents, string title, string explanation,
+        Func<DeploymentAgent, string> detail) => new()
+    {
+        Kind = kind,
+        Severity = AttentionSeverity.Warning,
+        Count = agents.Count,
+        Title = title,
+        Explanation = explanation,
+        Evidence = [.. agents.Take(EvidenceLimit).Select(a => new AttentionEvidence
+        {
+            Label = a.Name, Detail = detail(a), Href = "/agents", OccurredAtUtc = a.LastReportUtc
+        })],
+        ActionLabel = "Open agents",
+        ActionHref = "/agents"
+    };
 
     private async Task<AttentionItem?> ApprovalsWaitingAsync(string? subject, DateTime now, CancellationToken ct)
     {

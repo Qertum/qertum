@@ -1,0 +1,16 @@
+# Opt-in: the EST listener refuses clients without hybrid post-quantum key exchange (X25519MLKEM768).
+# Without this file it already prefers the hybrid group and still accepts classical clients.
+#
+#   docker compose -f deploy/multi-container/docker-compose.yml \
+#     -f deploy/multi-container/docker-compose.hybrid-tls.yml --env-file deploy/multi-container/.env up -d
+#
+# Only estservice: the policy also covers outgoing connections, so on queueconsumer it would report every
+# classical endpoint as unreachable and stop webhooks and mail, and on acmeservice it would fail challenges.
+# For web, identity and API set the policy at the TLS proxy (docs: "TLS and Reverse Proxy").
+
+services:
+  estservice:
+    environment:
+      OPENSSL_CONF: /etc/qertum/openssl-hybrid.cnf
+    volumes:
+      - ./openssl-hybrid.cnf:/etc/qertum/openssl-hybrid.cnf:ro

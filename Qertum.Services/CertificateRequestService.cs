@@ -1150,6 +1150,7 @@ public sealed class CertificateRequestService(
         // Notes belong to the request and go with it (no foreign key: SQLite cascades only with foreign keys on).
         await dbContext.CertificateNotes.Where(n => n.RequestId == id).ExecuteDeleteAsync(cancellationToken);
         await dbContext.DeploymentObservations.Where(o => o.CertificateRequestId == id).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.DeploymentReports.Where(r => r.CertificateRequestId == id).ExecuteDeleteAsync(cancellationToken);
         await dbContext.ProbeStateChanges
             .Where(c => dbContext.ProbeTargets.Any(t => t.Id == c.ProbeTargetId && t.CertificateRequestId == id))
             .ExecuteDeleteAsync(cancellationToken);

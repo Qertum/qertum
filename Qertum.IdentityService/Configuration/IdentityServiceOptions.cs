@@ -77,6 +77,12 @@ public sealed class IdentityServiceOptions
     public SecretStorageProvider? SecretStorageProvider { get; set; }
 
     /// <summary>
+    /// What new tokens are signed with: <c>RS256</c> (default) or <c>ML-DSA-65</c>. After a change, the previous
+    /// algorithm's keys stay published for <c>TokenSigningState.Overlap</c> and are then dropped.
+    /// </summary>
+    public string TokenSigningAlgorithm { get; set; } = Qertum.IdentityService.Services.TokenSigningState.Rs256;
+
+    /// <summary>
     /// Validity window, in days, for the provider's own signing and encryption certificates.
     /// Defaults to five years. Applies only to certificates created from now on; existing ones
     /// keep the lifetime they were issued with.
@@ -140,6 +146,12 @@ public sealed class IdentityServiceOptions
         {
             throw new InvalidOperationException(
                 "IdentityService:SecretStorageProvider 'CloudStub' is not implemented; use LocalFileKey or LocalTpm.");
+        }
+
+        if (!Qertum.IdentityService.Services.TokenSigningState.Algorithms.Contains(TokenSigningAlgorithm))
+        {
+            throw new InvalidOperationException(
+                $"IdentityService:TokenSigningAlgorithm must be {string.Join(" or ", Qertum.IdentityService.Services.TokenSigningState.Algorithms)}.");
         }
 
         if (CertificateLifetimeDays <= 0)

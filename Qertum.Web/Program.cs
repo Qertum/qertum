@@ -1,6 +1,7 @@
 using Qertum.ServiceDefaults;
 using Qertum.Web;
 using Qertum.Services;
+using Qertum.Services.Auth;
 using Qertum.Web.Auth;
 using Qertum.Web.Components;
 using Microsoft.AspNetCore.Authentication;
@@ -42,13 +43,16 @@ builder.Services.AddCascadingAuthenticationState();
 
 var identityServiceUrl = builder.Configuration.ResolveIdentityServiceAuthority();
 
-builder.Services.AddOptions<OidcMetadataOptions>().BindConfiguration(OidcMetadataOptions.SectionName).ValidateOnStart();
+builder.Services.AddOptions<OidcMetadataOptions>().BindConfiguration(OidcMetadataOptions.SectionName)
+    .Validate(o => Enum.IsDefined(o.TokenSignatures), "OpenIdConnect:TokenSignatures must be Compatible or PostQuantum.")
+    .ValidateOnStart();
 // Outside Development, plain-HTTP metadata is allowed only when a deployment opts in explicitly.
 builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme)
     .PostConfigure<Microsoft.Extensions.Options.IOptions<OidcMetadataOptions>>((options, metadata) =>
     {
         if (!metadata.Value.RequireHttpsMetadata)
             options.RequireHttpsMetadata = false;
+        TokenSignatures.Apply(options.TokenValidationParameters, metadata.Value.TokenSignatures);
     });
 
 builder.Services.AddAuthentication(options =>

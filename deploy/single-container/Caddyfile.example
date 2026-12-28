@@ -19,6 +19,15 @@
 # Qertum itself then needs QERTUM_PUBLIC_SCHEME=https and QERTUM_TRUSTED_PROXIES set to Caddy's address or
 # network (for example the compose network's subnet), and no published 8080-8082 of its own.
 
+# Caddy prefers the hybrid post-quantum key exchange X25519MLKEM768 and still accepts classical clients. To refuse
+# clients without it, uncomment this snippet and add "import hybrid_only" as the first line of each site below.
+# (hybrid_only) {
+# 	tls {
+# 		protocols tls1.3
+# 		curves x25519mlkem768
+# 	}
+# }
+
 ca.example.com:8080 {
 	reverse_proxy qertum:8080
 }

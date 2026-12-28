@@ -58,6 +58,8 @@ internal sealed class LifecycleEventRetentionJobHandler(
         var observations = await db.DeploymentObservations
             .Where(o => o.LastSeenUtc < observationCutoff)
             .ExecuteDeleteAsync(ct);
+        observations += await db.DeploymentAgents.Where(a => a.LastReportUtc < observationCutoff).ExecuteDeleteAsync(ct);
+        observations += await db.DeploymentReports.Where(r => r.LastSeenUtc < observationCutoff).ExecuteDeleteAsync(ct);
 
         // Endpoint probe rows hold server names and addresses: same window. A target not checked within it goes with
         // its whole history; other history rows go one by one.

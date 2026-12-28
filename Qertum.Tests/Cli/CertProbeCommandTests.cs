@@ -54,6 +54,16 @@ public sealed class CertProbeCommandTests
     }
 
     [Fact]
+    public async Task Show_StillServedAfterItsEnd_Warns()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var (client, _) = Setup(HttpStatusCode.OK, Report.Replace("\"excluded\":false", "\"excluded\":false,\"stillServedAfterEnd\":true"));
+        Assert.Equal(0, await CertProbeCommands.RunShowAsync(client, Id, false, output, error, Ct));
+        Assert.Contains("WARNING: this certificate is revoked or expired and an endpoint still serves it", output.ToString());
+    }
+
+    [Fact]
     public async Task Show_NotProbeable_SaysWhy()
     {
         using var output = new StringWriter();

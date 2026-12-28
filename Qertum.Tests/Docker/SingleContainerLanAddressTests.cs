@@ -123,7 +123,7 @@ public sealed partial class SingleContainerLanAddressTests
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    private static async Task<string> ImageAsync()
+    internal static async Task<string> ImageAsync()
     {
         var given = Environment.GetEnvironmentVariable("QERTUM_TEST_SINGLE_IMAGE");
         if (!string.IsNullOrWhiteSpace(given))

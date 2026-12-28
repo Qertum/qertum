@@ -541,4 +541,15 @@ public sealed class MultiContainerContractTests
         Assert.True(captured >= 0 && captured < finallyAt, "the inner exit code must be captured before the restarts run");
         Assert.True(exited > finallyAt, "the script must exit with the captured code after the restarts");
     }
+
+    /// <summary>The policy also governs outgoing TLS, so only the service that makes no calls to foreign servers may carry it.</summary>
+    [Fact]
+    public void StrictHybridTls_IsOptIn_AndCoversTheEstServiceOnly()
+    {
+        var overlay = string.Join('\n', Read("docker-compose.hybrid-tls.yml").Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
+        Assert.Equal(["  estservice:"], overlay.Split('\n').Where(l => l.StartsWith("  ", StringComparison.Ordinal) && l[2] != ' '));
+        Assert.Contains("OPENSSL_CONF: /etc/qertum/openssl-hybrid.cnf", overlay);
+        Assert.Contains("./openssl-hybrid.cnf:/etc/qertum/openssl-hybrid.cnf:ro", overlay);
+        Assert.DoesNotContain("OPENSSL_CONF", Read("docker-compose.yml"));
+    }
 }

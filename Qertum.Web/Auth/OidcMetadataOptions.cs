@@ -1,3 +1,5 @@
+using Qertum.Services.Auth;
+
 namespace Qertum.Web.Auth;
 
 /// <summary>The <c>OpenIdConnect</c> section.</summary>
@@ -11,4 +13,7 @@ public sealed class OidcMetadataOptions
     /// single-container image.
     /// </summary>
     public bool RequireHttpsMetadata { get; set; } = true;
+
+    /// <summary>Which ID token signatures are accepted: <c>Compatible</c> (RSA, ECDSA and ML-DSA) or <c>PostQuantum</c> (ML-DSA only).</summary>
+    public TokenSignaturePolicy TokenSignatures { get; set; } = TokenSignaturePolicy.Compatible;
 }

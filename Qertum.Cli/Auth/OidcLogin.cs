@@ -113,11 +113,13 @@ internal static class OidcLogin
         }
     }
 
-    private static async Task<OidcDiscoveryDocument> DiscoverAsync(string identityUrl, CancellationToken ct)
+    private static Task<OidcDiscoveryDocument> DiscoverAsync(string identityUrl, CancellationToken ct) => DiscoverAsync(Http, identityUrl, ct);
+
+    internal static async Task<OidcDiscoveryDocument> DiscoverAsync(HttpClient http, string identityUrl, CancellationToken ct)
     {
         var url = $"{identityUrl}/.well-known/openid-configuration";
 
-        var response = await Http.GetAsync(url, ct);
+        using var response = await http.GetAsync(url, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
 
         if (!response.IsSuccessStatusCode)

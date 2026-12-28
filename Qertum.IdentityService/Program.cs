@@ -146,10 +146,12 @@ builder.Services.AddOpenIddict()
             OpenIddictConstants.Scopes.OfflineAccess,
             "qertum-api");
 
-        // Signing and encryption certificates are registered by IdentityCertificateOptionsSetup
+        // Signing keys and encryption certificates are registered by IdentityCertificateOptionsSetup
         // (keys/ under the data path, every still-valid certificate, newest first), and
         // IdentityCertificateRotationService reloads them while running when a replacement is
         // due or a key expires.
+
+        options.AddMlDsaSigning();
 
         // Issue plain JWT access tokens (no encryption) so resource servers can validate without decrypting.
         options.DisableAccessTokenEncryption();
@@ -192,7 +194,7 @@ builder.Services.AddOpenIddict()
 
 // Keys persisted under the configured data path so restarts don't invalidate issued tokens.
 builder.Services.AddSingleton(sp => new IdentityCertificateSource(
-    Path.Combine(dataPath, "keys"), identityOptions,
+    dataPath, identityOptions,
     Qertum.ServiceDefaults.Secrets.SecretProtectorFactory.Create(dataPath), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<OpenIddictServerOptions>, IdentityCertificateOptionsSetup>();
 builder.Services.AddSingleton<IdentityCertificateRotationService>();
@@ -240,6 +242,13 @@ if (secretStorageChange is not null)
     app.Services.GetRequiredService<IIdentityAuditLog>().Write(
         IdentityAuditActions.SecretStorageMigrated, "IdentityService:SecretStorageProvider",
         detail: $"{secretStorageChange.From} -> {secretStorageChange.To}");
+}
+
+if (app.Services.GetRequiredService<IdentityCertificateSource>().ReplacedSigningAlgorithm is { } replacedAlgorithm)
+{
+    app.Services.GetRequiredService<IIdentityAuditLog>().Write(
+        IdentityAuditActions.TokenSigningChanged, "IdentityService:TokenSigningAlgorithm",
+        detail: $"{replacedAlgorithm} -> {identityOptions.TokenSigningAlgorithm}");
 }
 
 app.UseQertumSecurityHeaders(SecurityHeaders.IdentityPolicy);

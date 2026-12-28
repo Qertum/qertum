@@ -67,6 +67,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<CertificateMetadata>, CertificateMetadataValidator>();
         services.AddSingleton<IValidator<ProbeSettingsRequest>, Deployment.Probe.ProbeSettingsValidator>();
         services.AddSingleton<IValidator<AcknowledgeDeploymentRequest>, Deployment.AcknowledgeDeploymentValidator>();
+        services.AddSingleton<IValidator<DeploymentReportRequest>, Deployment.DeploymentReportValidator>();
         services.AddSingleton<IValidator<SaveSiteRequest>, Deployment.Sites.SaveSiteRequestValidator>();
         services.AddSingleton<IValidator<DataSubjectQuery>, DataSubjects.DataSubjectQueryValidator>();
         services.AddSingleton<IValidator<SaveCertificateNoteRequest>, SaveCertificateNoteRequestValidator>();
@@ -115,6 +116,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<Deployment.Probe.ProbeReports>();
         services.AddScoped<Deployment.DeploymentEvents>();
         services.AddScoped<Deployment.DeploymentAcknowledgements>();
+        services.AddScoped<Deployment.DeploymentReports>();
+        services.AddScoped<Deployment.DeploymentAgents>();
         services.AddScoped<Deployment.Sites.SiteService>();
         services.AddScoped<DataSubjects.DataSubjectService>();
         services.AddScoped<DataSubjects.DataSubjectErasures>();

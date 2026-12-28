@@ -1,0 +1,120 @@
+@page "/agents"
+@attribute [Authorize(Policy = AppPermissions.SettingsEdit)]
+@using System.Globalization
+@inject CertificateRequestsApiClient CertificateRequestsApiClient
+
+<PageTitle>Agents — Qertum</PageTitle>
+
+<PageHeader>
+    <Heading>Deployment <em>Agents</em></Heading>
+    <Subtitle>Each qca agent that reports the certificates in use on servers Qertum cannot reach. An agent that misses two of its intervals counts as silent.</Subtitle>
+</PageHeader>
+
+@if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="alert alert-danger" role="alert" data-test="agents-error">@error</div>
+}
+
+@if (agents is null)
+{
+    if (string.IsNullOrWhiteSpace(error))
+    {
+        <LoadingState Text="Loading agents…" />
+    }
+}
+else if (agents.Count == 0)
+{
+    <EmptyState Icon="bi-broadcast" Title="No agents" Message="Set up qca agent on a server to see it here after its first report." />
+}
+else
+{
+    <div class="recent-table-section animate-in">
+        <table class="table-dashboard" id="agents-table">
+            <thead>
+                <tr>
+                    <th>Agent</th>
+                    <th>Status</th>
+                    <th>Last report</th>
+                    <th>Every</th>
+                    <th>Targets</th>
+                    <th>Renewal not installed</th>
+                    <th>Not issued by Qertum</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in agents)
+                {
+                    var agent = a;
+                    <tr data-test="agent-row">
+                        <td class="td-common-name">
+                            @agent.Name
+                            @if (agent.ExcessPermissions.Count > 0)
+                            {
+                                <div class="text-muted" data-test="agent-excess">
+                                    More access than needed: @string.Join(", ", agent.ExcessPermissions). Give it a client with deployments.report only.
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @(agent.Silent ? "bg-warning text-dark" : "bg-success")">@(agent.Silent ? "Silent" : "Reporting")</span>
+                        </td>
+                        <td>@agent.LastReportUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) UTC</td>
+                        <td>@agent.IntervalMinutes min</td>
+                        <td>@agent.Targets</td>
+                        <td>@agent.RenewalAvailable</td>
+                        <td>@agent.Unknown</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-test="agent-remove"
+                                    aria-label="Remove @agent.Name" @onclick="() => removing = agent">Remove</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (removing is not null)
+{
+    <ConfirmDialog TestId="agent-remove" Tone="ConfirmDialogTone.Danger" Title="Remove this agent?"
+                   ConfirmLabel="Remove" OnConfirm="RemoveAsync" OnCancel="() => removing = null">
+        <p>@removing.Name and its reports are removed from this list. An agent that still runs comes back with its next report. To shut it out, remove its client in the identity provider.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    private IReadOnlyList<DeploymentAgentInfo>? agents;
+    private DeploymentAgentInfo? removing;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            agents = await CertificateRequestsApiClient.GetDeploymentAgentsAsync();
+            error = null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            error = $"The agents could not be loaded: {ex.Message}";
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        var agent = removing!;
+        removing = null;
+        try
+        {
+            await CertificateRequestsApiClient.RemoveDeploymentAgentAsync(agent.Id);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            error = $"The agent could not be removed: {ex.Message}";
+        }
+    }
+}

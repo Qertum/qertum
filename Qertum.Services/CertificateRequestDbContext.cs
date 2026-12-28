@@ -78,6 +78,8 @@ public sealed class CertificateRequestDbContext(
     /// <summary>Administrative notes on certificate requests.</summary>
     public DbSet<CertificateNote> CertificateNotes => Set<CertificateNote>();
     public DbSet<DeploymentObservation> DeploymentObservations => Set<DeploymentObservation>();
+    public DbSet<DeploymentReport> DeploymentReports => Set<DeploymentReport>();
+    public DbSet<DeploymentAgent> DeploymentAgents => Set<DeploymentAgent>();
     public DbSet<ProbeTarget> ProbeTargets => Set<ProbeTarget>();
     public DbSet<ProbeStateChange> ProbeStateChanges => Set<ProbeStateChange>();
     public DbSet<CertificateName> CertificateNames => Set<CertificateName>();
@@ -469,6 +471,19 @@ public sealed class CertificateRequestDbContext(
         observation.HasIndex(o => new { o.CertificateRequestId, o.Address, o.Identifier }, "IX_DeploymentObservations_Acknowledgement").IsUnique()
             .HasFilter("\"Source\" = 'Acknowledgement'");
         observation.HasIndex(o => o.LastSeenUtc);
+
+        // An agent's latest report per target. No foreign key: the request's deletion removes its rows explicitly.
+        var report = modelBuilder.Entity<DeploymentReport>();
+        report.HasKey(r => r.Id);
+        report.Property(r => r.CertificateRequestId).HasConversion(id => id!.Value.Value, g => new CertificateRequestId(g));
+        report.Property(r => r.State).HasConversion<string>().HasMaxLength(20);
+        report.HasIndex(r => new { r.ReporterSubject, r.Name, r.Address, r.Port }).IsUnique();
+        report.HasIndex(r => r.CertificateRequestId);
+        report.HasIndex(r => r.LastSeenUtc);
+        modelBuilder.Entity<DeploymentAgent>().HasIndex(a => a.Subject).IsUnique();
+        // Every report looks its certificate up by fingerprint.
+        modelBuilder.Entity<CertificateRequest>().HasIndex(r => r.LeafSha256);
+        modelBuilder.Entity<CertificateRequest>().HasIndex(r => r.PqcLeafSha256);
 
         // Sites: a name once ignoring case, a network in at most one site. No foreign key: deleting a site deletes its
         // ranges explicitly.

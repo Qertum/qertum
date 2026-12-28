@@ -154,7 +154,8 @@ public sealed partial class AttentionServiceTests
             [AttentionKind.FailedWebhookDeliveries, AttentionKind.DeltaCrlBase, AttentionKind.CaExpiry,
              AttentionKind.IssuerExpiring, AttentionKind.RootCrlExpiring, AttentionKind.IssuerArchivable, AttentionKind.IssuerRevoked,
              AttentionKind.PqcExceptionExpiring, AttentionKind.RecoveryStatus,
-             AttentionKind.ApprovalsWaiting /* administrators only */, AttentionKind.UpdateAvailable],
+             AttentionKind.ApprovalsWaiting /* administrators only */, AttentionKind.UpdateAvailable,
+             AttentionKind.AgentSilent, AttentionKind.AgentAccessTooBroad],
             report.WithheldKinds);
     }
 }
