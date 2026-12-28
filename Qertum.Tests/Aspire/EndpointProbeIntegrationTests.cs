@@ -52,6 +52,20 @@ public sealed class EndpointProbeIntegrationTests(AspireIntegrationFixture fixtu
         report.GetProperty("targets").EnumerateArray().Where(t => t.GetProperty("name").GetString() == "127.0.0.1")
             .ToDictionary(t => t.GetProperty("port").GetInt32(), t => t.GetProperty("state").GetString()!);
 
+    /// <summary>Probes until a run later than <paramref name="after"/> has refused every loopback target; returns its time.</summary>
+    private async Task<DateTime> RefusedAfterAsync(Guid id, DateTime after)
+    {
+        var report = await TestHelpers.PollUntilAsync(async () =>
+        {
+            await Api.PostAsync($"/v1/certificate-requests/{id}/probe", null, Ct);
+            return await ReportAsync(id);
+        }, r => States(r) is { Count: 4 } states && states.Values.All(s => s == "NotAllowed") && Checked(r) > after, Patience, PollEvery);
+        return Checked(report);
+
+        static DateTime Checked(JsonElement report) => report.GetProperty("targets").EnumerateArray()
+            .Where(t => t.GetProperty("name").GetString() == "127.0.0.1").Min(t => t.GetProperty("lastCheckedUtc").GetDateTime());
+    }
+
     [Fact(DisplayName = "IT-PROBE-001")]
     public async Task ProbeAgainstLocalEndpoints_ReportsCurrentStaleOtherUnreachable_AndARefusal()
     {
@@ -84,14 +98,12 @@ public sealed class EndpointProbeIntegrationTests(AspireIntegrationFixture fixtu
             Assert.Equal("Other", states[other.Port]);
             Assert.Equal("Unreachable", states[closed]);
 
-            // Loopback off the list: the next probe connects nowhere.
-            var acceptsBefore = current.Accepts + stale.Accepts + other.Accepts;
+            // Loopback off the list. The scheduled probe also checks other tests' certificates for 127.0.0.1, and one of
+            // those runs may have started before the change: count from the first refused report on.
             await SettingsAsync(true, "10.0.0.0/8", current.Port, stale.Port, other.Port, closed);
-            await TestHelpers.PollUntilAsync(async () =>
-            {
-                await Api.PostAsync($"/v1/certificate-requests/{renewalId}/probe", null, Ct);
-                return await ReportAsync(renewalId);
-            }, r => States(r) is { Count: 4 } states && states.Values.All(s => s == "NotAllowed"), Patience, PollEvery);
+            var refused = await RefusedAfterAsync(renewalId, DateTime.MinValue);
+            var acceptsBefore = current.Accepts + stale.Accepts + other.Accepts;
+            await RefusedAfterAsync(renewalId, refused);
             Assert.Equal(acceptsBefore, current.Accepts + stale.Accepts + other.Accepts);
         }
         finally

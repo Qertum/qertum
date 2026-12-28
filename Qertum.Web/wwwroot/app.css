@@ -72,6 +72,10 @@ a:hover,
 }
 
 .btn-primary {
+    /* Bootstrap's hover and pressed rules outrank this one, and their white text is unreadable on our light blue. */
+    --bs-btn-hover-color: rgb(var(--on-primary));
+    --bs-btn-active-color: rgb(var(--on-primary));
+    --bs-btn-active-bg: rgb(var(--primary-light));
     color: rgb(var(--on-primary));
     background: rgb(var(--primary));
     border: none;
@@ -200,7 +204,6 @@ h1:focus {
     font-family: var(--font-mono);
     font-size: 0.68rem;
     color: var(--text-muted);
-    opacity: 0.7;
 }
 
 .sidebar .nav-section-label {
